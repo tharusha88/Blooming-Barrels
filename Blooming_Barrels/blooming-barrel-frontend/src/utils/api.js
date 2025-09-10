@@ -1,9 +1,15 @@
 // Define the base URL for your API
 const API_BASE_URL = 'http://localhost:8000';  // Replace with your actual backend URL (or use environment variable for production)
 
+import { getStoredToken } from './jwt';  // This import works because we're already in the utils directory
+
 // General API Helper function
 const apiCall = async (endpoint, options = {}) => {
   const url = `${API_BASE_URL}${endpoint}`;
+  
+  // Get the current token
+  const token = getStoredToken();
+  
   const config = {
     credentials: 'include', // Important for session cookies
     headers: {
@@ -12,6 +18,11 @@ const apiCall = async (endpoint, options = {}) => {
     },
     ...options,
   };
+  
+  // Always include Authorization header if we have a token
+  if (token) {
+    config.headers['Authorization'] = `Bearer ${token}`;
+  }
 
   try {
     const response = await fetch(url, config);
@@ -104,10 +115,14 @@ export const login = async (email, password) => {
       user.role_name = user.role_name || (user.role ? user.role.name : 'user');
     }
 
+    if (!data.token) {
+      throw new Error('No authentication token received from server');
+    }
+    
     return {
       success: true,
       user: user,
-      token: data.token || 'session-token',
+      token: data.token,
     };
   } catch (error) {
     return {
@@ -252,5 +267,107 @@ export const deleteRole = async (roleId) => {
   } catch (error) {
     return { success: false, error: error.message };
   }
+};
+
+// Design Templates
+export const getDesignTemplates = async () => {
+  try {
+    const data = await apiCall('/api/design-templates');
+    return { success: true, templates: data.templates || [] };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+};
+
+export const uploadGardenPhoto = async (formData) => {
+  try {
+    const url = `${API_BASE_URL}/api/design-ai/upload`;
+    const token = getStoredToken();
+    
+    console.log('Sending request to:', url);
+    console.log('Request headers:', {
+      'Authorization': token ? '***token-present***' : 'no-token',
+      'Content-Type': 'multipart/form-data',
+      'X-Requested-With': 'XMLHttpRequest'
+    });
+
+    const headers = new Headers();
+    if (token) {
+      headers.append('Authorization', `Bearer ${token}`);
+    }
+    // Don't set Content-Type header - let the browser set it with the correct boundary
+    
+    const options = {
+      method: 'POST',
+      body: formData,
+      credentials: 'include',
+      headers: headers,
+      mode: 'cors',
+      cache: 'no-store',
+      redirect: 'follow',
+      referrerPolicy: 'no-referrer-when-downgrade'
+    };
+
+    console.log('Sending fetch with options:', {
+      ...options,
+      body: '[FormData]',
+      headers: Object.fromEntries(headers.entries())
+    });
+
+    const response = await fetch(url, options);
+    
+    console.log('Upload response status:', response.status, response.statusText);
+    
+    // Clone the response before reading it
+    const responseClone = response.clone();
+    
+    try {
+      // First try to parse as JSON
+      const responseData = await response.json();
+      console.log('Upload response data:', responseData);
+      
+      if (!response.ok) {
+        console.error('Upload failed with status:', response.status);
+        console.error('Error details:', responseData);
+        throw new Error(responseData.error || responseData.message || `Server error: ${response.status}`);
+      }
+      
+      return responseData;
+    } catch (jsonError) {
+      console.error('Error parsing JSON response, trying as text:', jsonError);
+      
+      // If JSON parsing fails, try to read as text
+      try {
+        const text = await responseClone.text();
+        console.error('Raw response text:', text);
+        
+        if (!response.ok) {
+          throw new Error(`Server error (${response.status}): ${text.substring(0, 200)}`);
+        }
+        
+        // If we got here, the response was successful but not valid JSON
+        return { success: true, message: text };
+      } catch (textError) {
+        console.error('Error reading response as text:', textError);
+        throw new Error('Failed to process server response');
+      }
+    }
+  } catch (error) {
+    console.error('Upload error details:', {
+      name: error.name,
+      message: error.message,
+      stack: error.stack,
+      ...(error.response && { response: error.response })
+    });
+    throw error; // Re-throw the original error
+  }
+};
+
+export const getAiTemplateSuggestions = async (notes = '', uploadId = '') => {
+  const params = new URLSearchParams();
+  if (notes) params.set('notes', notes);
+  if (uploadId) params.set('upload_id', uploadId);
+  const data = await apiCall(`/api/design-ai/suggest?${params.toString()}`);
+  return { success: true, templates: data.templates || [] };
 };
 

@@ -16,14 +16,39 @@ global $db;
 $db = (new Database())->getConnection();
 
 
-// Handle CORS and preflight requests FIRST
-header('Access-Control-Allow-Origin: http://localhost:5173');
+// Handle CORS and preflight requests
+$allowedOrigins = [
+    'http://localhost:5173',
+    'http://localhost:8000',
+    'http://127.0.0.1:5173',
+    'http://127.0.0.1:8000'
+];
+
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+
+// If the origin is in the allowed list, set it as the allowed origin
+if (in_array($origin, $allowedOrigins, true)) {
+    header("Access-Control-Allow-Origin: $origin");
+} else {
+    // Default to the first allowed origin if the origin is not in the list
+    header("Access-Control-Allow-Origin: " . $allowedOrigins[0]);
+}
+
 header('Access-Control-Allow-Credentials: true');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, Accept, Origin, X-Requested-With, X-Auth-Token');
+header('Access-Control-Max-Age: 86400');  // Cache preflight for 24 hours
+
+// Handle preflight requests
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
+    if (isset($_SERVER['HTTP_ACCESS_CONTROL_REQUEST_METHOD'])) {
+        header("Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS");
+    }
+    if (isset($_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS'])) {
+        header("Access-Control-Allow-Headers: {$_SERVER['HTTP_ACCESS_CONTROL_REQUEST_HEADERS']}");
+    }
+    http_response_code(204);
+    exit(0);
 }
 
 
@@ -247,6 +272,22 @@ function handleAuthRoute($action, $method) {
 
 // Helper function to handle API routes with /api/ prefix
 function handleApiRoute($endpoint, $remaining_parts, $method) {
+    // Add comment: /api/comments/add
+    if ($endpoint === 'comments' && isset($remaining_parts[0]) && $remaining_parts[0] === 'add' && $method === 'POST') {
+        require_once __DIR__ . '/../controllers/ArticleCommentController.php';
+        global $db;
+        $commentController = new ArticleCommentController($db);
+        $commentController->addCommentApi();
+        return;
+    }
+    // Reply to comment: /api/comments/reply
+    if ($endpoint === 'comments' && isset($remaining_parts[0]) && $remaining_parts[0] === 'reply' && $method === 'POST') {
+        require_once __DIR__ . '/../controllers/ArticleCommentController.php';
+        global $db;
+        $commentController = new ArticleCommentController($db);
+        $commentController->replyCommentApi();
+        return;
+    }
     // Article comments: /api/article/{articleId}/comments
     if ($endpoint === 'article' && isset($remaining_parts[0]) && is_numeric($remaining_parts[0]) && isset($remaining_parts[1]) && $remaining_parts[1] === 'comments') {
         require_once __DIR__ . '/../controllers/ArticleCommentController.php';
@@ -280,6 +321,11 @@ function handleApiRoute($endpoint, $remaining_parts, $method) {
             http_response_code(405);
             echo json_encode(['error' => 'Method not allowed']);
         }
+        return;
+    }
+    // Team management, service requests, tasks, payroll (Gardening Team Manager)
+    if (in_array($endpoint, ['team-members', 'service-requests', 'tasks', 'payroll-report', 'assign-task'])) {
+        require_once __DIR__ . '/../routes/teamroutes.php';
         return;
     }
     error_log("handleApiRoute: endpoint = " . print_r($endpoint, true));
@@ -336,18 +382,44 @@ function handleApiRoute($endpoint, $remaining_parts, $method) {
         case 'checkout':
             // Checkout route
             require_once __DIR__ . '/../controllers/OrderController.php';
+            require_once __DIR__ . '/../middleware/AuthMiddleware.php';
+            
             if ($method === 'POST') {
-                if (!isset($_SESSION['user_id'])) {
+                error_log('CHECKOUT DEBUG: Starting checkout process...');
+                
+                if (!AuthMiddleware::verifyAuth()) {
+                    error_log('CHECKOUT ERROR: Authentication failed');
                     http_response_code(401);
-                    echo json_encode(['error' => 'Not authenticated']);
+                    echo json_encode(['error' => 'Please log in to place an order']);
                     return;
                 }
+                
+                // Debug session data after authentication
+                error_log('CHECKOUT SESSION: session_id=' . session_id());
+                error_log('CHECKOUT SESSION: user_id=' . ($_SESSION['user_id'] ?? 'not set'));
+                error_log('CHECKOUT SESSION: all session data=' . print_r($_SESSION, true));
+                
+                if (!isset($_SESSION['user_id'])) {
+                    error_log('CHECKOUT ERROR: No user_id in session');
+                    http_response_code(500);
+                    echo json_encode(['error' => 'Authentication error. Please log in again.']);
+                    return;
+                }
+                
                 $data = json_decode(file_get_contents("php://input"), true);
                 $user_id = $_SESSION['user_id'];
                 $items = $data['items'] ?? [];
                 $total = $data['total'] ?? 0;
-                $orderController = new OrderController($db);
-                $orderController->checkout($user_id, $items, $total);
+                
+                try {
+                    $orderController = new OrderController($db);
+                    $orderController->checkout($user_id, $items, $total);
+                } catch (Exception $e) {
+                    error_log('CHECKOUT ERROR: ' . $e->getMessage());
+                    http_response_code(500);
+                    echo json_encode(['error' => 'Failed to process order. Please try again.']);
+                    return;
+                }
             } else {
                 http_response_code(405);
                 echo json_encode(['error' => 'Method not allowed']);
@@ -424,9 +496,48 @@ function handleApiRoute($endpoint, $remaining_parts, $method) {
             }
             break;
 
+        // Design AI Routes
+        case 'design-ai':
+            require_once __DIR__ . '/../controllers/DesignAIController.php';
+            $designAIController = new DesignAIController($db);
+            
+            // Handle /api/design-ai/upload (POST)
+            if (!empty($remaining_parts[0]) && $remaining_parts[0] === 'upload') {
+                if ($method === 'POST') {
+                    $designAIController->upload();
+                } else {
+                    http_response_code(405);
+                    echo json_encode(['error' => 'Method not allowed. Use POST']);
+                }
+                break;
+            }
+            
+            // Handle /api/design-ai/suggest (GET)
+            if (!empty($remaining_parts[0]) && $remaining_parts[0] === 'suggest') {
+                if ($method === 'GET') {
+                    $designAIController->suggest();
+                } else {
+                    http_response_code(405);
+                    echo json_encode(['error' => 'Method not allowed. Use GET']);
+                }
+                break;
+            }
+            
+            http_response_code(404);
+            echo json_encode(['error' => 'Design AI endpoint not found']);
+            break;
+            
+        // Articles Routes
         case 'articles':
             require_once __DIR__ . '/../controllers/ArticleController.php';
             $articleController = new ArticleController();
+
+            // Custom route: PUT /api/articles/{id}/publish
+            if ($method === 'PUT' && !empty($remaining_parts[0]) && isset($remaining_parts[1]) && $remaining_parts[1] === 'publish') {
+                $articleId = intval($remaining_parts[0]);
+                $articleController->publish($articleId);
+                break;
+            }
 
             if ($method === 'GET') {
                 if (!empty($remaining_parts[0])) {
@@ -459,6 +570,31 @@ function handleApiRoute($endpoint, $remaining_parts, $method) {
                 http_response_code(405);
                 echo json_encode(['error' => 'Method not allowed']);
             }
+            break;
+
+        case 'design-templates':
+            require_once __DIR__ . '/../controllers/DesignTemplateController.php';
+            $controller = new DesignTemplateController($db);
+            if ($method === 'GET') {
+                $controller->list();
+            } else {
+                http_response_code(405);
+                echo json_encode(['error' => 'Method not allowed']);
+            }
+            break;
+        case 'design-ai':
+            require_once __DIR__ . '/../controllers/DesignAIController.php';
+            $controller = new DesignAIController($db);
+            if (!empty($remaining_parts[0]) && $remaining_parts[0] === 'upload' && $method === 'POST') {
+                $controller->upload();
+                break;
+            }
+            if (!empty($remaining_parts[0]) && $remaining_parts[0] === 'suggest' && $method === 'GET') {
+                $controller->suggest();
+                break;
+            }
+            http_response_code(404);
+            echo json_encode(['error' => 'Design AI endpoint not found']);
             break;
 
         default:

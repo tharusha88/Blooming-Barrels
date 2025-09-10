@@ -372,7 +372,12 @@ class AdminController {
 
             if ($result) {
                 $userId = $this->db->lastInsertId();
-                
+                // If the new user is a team member (role_id = 5), insert into team_member_availability
+                $roleId = $input['role_id'] ?? 2;
+                if ((int)$roleId === 5) {
+                    $stmt2 = $this->db->prepare("INSERT INTO team_member_availability (user_id, is_available) VALUES (?, 1)");
+                    $stmt2->execute([$userId]);
+                }
                 // Get the created user with role info
                 $stmt = $this->db->prepare("
                     SELECT u.*, r.name as role_name 

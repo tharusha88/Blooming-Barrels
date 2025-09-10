@@ -9,11 +9,12 @@ class ArticleComment {
         $sql = "SELECT ac.*, u.name as user_name FROM article_comments ac JOIN users u ON ac.user_id = u.id WHERE ac.article_id = ? AND ac.status = 'visible' ORDER BY ac.created_at DESC";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$articleId]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $result = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return $result ? $result : [];
     }
 
     public function addComment($articleId, $userId, $content, $parentId = null) {
-        $sql = "INSERT INTO article_comments (article_id, user_id, parent_id, content) VALUES (?, ?, ?, ?)";
+        $sql = "INSERT INTO article_comments (article_id, user_id, parent_id, content, status) VALUES (?, ?, ?, ?, 'visible')";
         $stmt = $this->db->prepare($sql);
         $stmt->execute([$articleId, $userId, $parentId, $content]);
         return $this->db->lastInsertId();

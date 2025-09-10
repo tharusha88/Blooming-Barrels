@@ -33,7 +33,7 @@ export default function Navbar({ cartCount = 0, user, isLoggedIn, onLogout }) {
           Blog
         </NavLink>
         <NavLink
-          to="/templates"
+          to="/design"
           className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
         >
           Design

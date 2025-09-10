@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../utils/Validator.php';
 require_once __DIR__ . '/../utils/Response.php';
+require_once __DIR__ . '/../utils/JWTUtil.php';
 
 class AuthController {
     private $user;
@@ -176,6 +177,9 @@ class AuthController {
                 $new_session_id = session_id();
                 error_log('LOGIN SESSION (after regenerate): ' . $new_session_id . ' user_id=' . $_SESSION['user_id']);
 
+                // Generate JWT token
+                $token = JWTUtil::generateToken($user['id'], $user['email'], $user['role_name']);
+
                 // Log session cookie settings to help debug cross-origin cookie issues
                 $session_cookie_params = session_get_cookie_params();
                 error_log('SESSION COOKIE PARAMS: ' . json_encode($session_cookie_params));
@@ -197,7 +201,8 @@ class AuthController {
                 Response::json([
                     'success' => true,
                     'message' => 'Login successful',
-                    'user' => $userData
+                    'user' => $userData,
+                    'token' => $token
                 ]);
             } else {
                 Response::json(['success' => false, 'error' => 'Invalid credentials'], 401);

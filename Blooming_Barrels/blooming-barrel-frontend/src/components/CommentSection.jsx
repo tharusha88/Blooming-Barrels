@@ -58,9 +58,7 @@ function CommentSection({ articleId, currentUser }) {
             <span className="comment-time">{new Date(c.created_at).toLocaleString()}</span>
           </div>
           <div className="comment-content">{c.content}</div>
-          <div className="comment-actions">
-            <button onClick={() => { setReplyTo(c.id); setContent(''); }}>Reply</button>
-          </div>
+          {/* No reply button on blog page */}
           {renderComments(c.id, level + 1)}
         </div>
       ));

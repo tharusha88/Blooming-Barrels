@@ -1,11 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import './Checkout.css';
-import { getAuthHeaders, isAuthenticated } from '../utils/jwt';
+import { getAuthHeaders, getStoredToken, getStoredUser, clearAuth } from '../utils/jwt';
+import { useCart } from '../context/CartContext';
 
-const API_BASE = 'http://localhost:8000';
+const API_BASE = '';
 
-export default function Checkout({ cart, setCart, user, isLoggedIn }) {
+export default function Checkout() {
+  const { cart, setCart, loading: cartLoading } = useCart();
+  const [user] = useState(getStoredUser());
+  const [isLoggedIn] = useState(!!getStoredToken());
   const [formData, setFormData] = useState({
     name: user?.name || '',
     address: user?.address || '',
@@ -22,8 +26,24 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
   const isDirectCheckout = location.search.includes('direct=true') || (location.state && location.state.direct);
 
   useEffect(() => {
+    if (cartLoading) {
+      setLoading(true);
+      return;
+    }
+    
     setLoading(true);
     setError(null);
+    
+    // Check authentication first
+    const token = getStoredToken();
+    const currentUser = getStoredUser();
+    if (!token || !currentUser) {
+      // Store the intended destination
+      localStorage.setItem('redirectAfterLogin', '/checkout');
+      navigate('/login');
+      return;
+    }
+    
     console.debug('Checkout: isDirectCheckout=', isDirectCheckout);
     if (isDirectCheckout) {
       // Prefer navigation state (safer) then fallback to localStorage
@@ -53,11 +73,14 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
           setTimeout(() => navigate('/shop'), 700);
         }
       }
-    } else {
+    } else if (cart && cart.length > 0) {
       setCheckoutItems(cart);
+    } else {
+      setError('Your cart is empty');
+      setTimeout(() => navigate('/shop'), 700);
     }
     setLoading(false);
-  }, [isDirectCheckout, cart, navigate]);
+  }, [isDirectCheckout, cart, navigate, location.state]);
 
   const cartTotal = checkoutItems.reduce((sum, item) => sum + (item.basePrice || item.price) * item.quantity, 0);
 
@@ -90,8 +113,18 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
       setError('Address must be at least 5 characters.');
       return;
     }
-    if (!isLoggedIn || !isAuthenticated()) {
+    if (!isLoggedIn) {
       setError('Please log in to place an order.');
+      navigate('/login');
+      return;
+    }
+    
+    // Validate session token
+    const token = getStoredToken();
+    if (!token) {
+      setError('Session expired. Please log in again.');
+      clearAuth();
+      navigate('/login');
       return;
     }
     if (!checkoutItems.length) {
@@ -100,7 +133,6 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
     }
     setSubmitting(true);
     const orderData = {
-      user_id: user?.id,
       name: formData.name,
       email: formData.email,
       phone: formData.phone,
@@ -115,10 +147,12 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
       total: cartTotal,
     };
     try {
-      const headers = { ...getAuthHeaders(), 'Content-Type': 'application/json' };
-      const res = await fetch(`${API_BASE}/controllers/OrderController.php`, {
+      const res = await fetch(`${API_BASE}/api/checkout`, {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         credentials: 'include',
         body: JSON.stringify(orderData),
       });
@@ -133,7 +167,15 @@ export default function Checkout({ cart, setCart, user, isLoggedIn }) {
       }
       if (res.ok && data.success) {
         if (!isDirectCheckout) setCart([]);
-        navigate('/order-success');
+        navigate('/order-success', { 
+          state: { 
+            orderData: {
+              order_id: data.order_id,
+              total: cartTotal,
+              items: checkoutItems
+            }
+          }
+        });
       } else {
         setError(data.message || 'Failed to place order.');
       }

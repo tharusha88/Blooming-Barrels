@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { storeToken, storeUser } from '../utils/jwt';
+import { storeToken, storeUser, getStoredToken, getStoredUser } from '../utils/jwt';
 import { login, register } from '../utils/api';
 import './Login.css';
 
@@ -115,8 +115,16 @@ const Login = ({ setUser, setIsLoggedIn }) => {
         const result = await register(registrationData);
         
         if (result.success) {
+          if (!result.token) {
+            setErrors({ submit: 'Server did not provide authentication token' });
+            return;
+          }
+          
           // Store token and user data
-          storeToken('session-token'); // Backend uses sessions, but we still store a token for frontend state
+          if (!storeToken(result.token)) {
+            setErrors({ submit: 'Failed to store authentication token' });
+            return;
+          }
           storeUser(result.user);
           
           // Update parent state
@@ -133,8 +141,16 @@ const Login = ({ setUser, setIsLoggedIn }) => {
         const result = await login(formData.email, formData.password);
         
         if (result.success) {
+          if (!result.token) {
+            setErrors({ submit: 'Server did not provide authentication token' });
+            return;
+          }
+          
           // Store token and user data
-          storeToken(result.token || 'session-token'); // Use real token if available
+          if (!storeToken(result.token)) {
+            setErrors({ submit: 'Failed to store authentication token' });
+            return;
+          }
           storeUser(result.user);
 
           // Update parent state
@@ -154,7 +170,6 @@ const Login = ({ setUser, setIsLoggedIn }) => {
           console.log('Role detection - name:', roleName, 'id:', roleId);
           
           // Define role patterns for matching
-           // 🔥 Updated role detection
           const isAdmin = roleName.includes('admin') || roleId === 1;
           const isGardeningExpert = roleName.includes('garden_expert') || roleId === 4;
           const isTeamManager = roleName.includes('gardening_team_manager') || roleId === 6;
@@ -167,21 +182,27 @@ const Login = ({ setUser, setIsLoggedIn }) => {
           if (redirectAfterLogin) {
             localStorage.removeItem('redirectAfterLogin');
             navigate(redirectAfterLogin);
+            setTimeout(() => window.location.reload(), 200);
           } else if (isAdmin) {
             console.log('Redirecting to admin dashboard');
             navigate('/admin/dashboard');
+            setTimeout(() => window.location.reload(), 200);
           } else if (isGardeningExpert) {
             console.log('Redirecting to gardening expert dashboard');
             navigate('/garden-expert/dashboard');
+            setTimeout(() => window.location.reload(), 200);
           } else if (isTeamManager) {
             console.log('Redirecting to team manager dashboard');
             navigate('/team-manager/dashboard');
+            setTimeout(() => window.location.reload(), 200);
           } else if (isTeamMember) {
             console.log('Redirecting to team member dashboard');
             navigate('/team-member/dashboard');
+            setTimeout(() => window.location.reload(), 200);
           } else {
             console.log('Default redirect to shop');
             navigate('/shop');
+            setTimeout(() => window.location.reload(), 200);
           }
         } else {
           setErrors({ submit: result.error });

@@ -138,10 +138,23 @@ export default function GardenExpertDashboard() {
       setPublishedArticles(published);
       const commentsData = {};
       for (let article of published) {
-        const res = await fetch(`/api/articles/${article.id}/comments`, {
+        const res = await fetch(`/api/article/${article.id}/comments`, {
           headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
         });
-        commentsData[article.id] = res.ok ? await res.json() : [];
+        let flatComments = res.ok ? await res.json() : [];
+        if (!Array.isArray(flatComments)) flatComments = [];
+        // Build threaded structure
+        const commentMap = {};
+        flatComments.forEach(c => { c.replies = []; commentMap[c.id] = c; });
+        const threaded = [];
+        flatComments.forEach(c => {
+          if (c.parent_id && commentMap[c.parent_id]) {
+            commentMap[c.parent_id].replies.push(c);
+          } else {
+            threaded.push(c);
+          }
+        });
+        commentsData[article.id] = threaded;
       }
       setArticleComments(commentsData);
     } catch (e) {
@@ -152,7 +165,7 @@ export default function GardenExpertDashboard() {
   const handleReplySubmit = async (articleId, parentId) => {
     if (!replyText.trim()) return;
     try {
-  const res = await fetch(`/api/articles/${articleId}/comments`, {
+      const res = await fetch(`/api/article/${articleId}/comments`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -168,11 +181,23 @@ export default function GardenExpertDashboard() {
         throw new Error(errMsg || 'Failed to post reply');
       }
       // Refresh comments for this article
-      const commentsRes = await fetch(`/api/articles/${articleId}/comments`, {
+      const commentsRes = await fetch(`/api/article/${articleId}/comments`, {
         headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` }
       });
-      const updatedComments = commentsRes.ok ? await commentsRes.json() : [];
-      setArticleComments(prev => ({ ...prev, [articleId]: updatedComments }));
+      let flatComments = commentsRes.ok ? await commentsRes.json() : [];
+      if (!Array.isArray(flatComments)) flatComments = [];
+      // Build threaded structure
+      const commentMap = {};
+      flatComments.forEach(c => { c.replies = []; commentMap[c.id] = c; });
+      const threaded = [];
+      flatComments.forEach(c => {
+        if (c.parent_id && commentMap[c.parent_id]) {
+          commentMap[c.parent_id].replies.push(c);
+        } else {
+          threaded.push(c);
+        }
+      });
+      setArticleComments(prev => ({ ...prev, [articleId]: threaded }));
       setReplyText('');
       setReplyingTo(null);
     } catch (e) {
@@ -365,7 +390,16 @@ const ArticleListItem = ({ a, showViews, showRating, onPublish, onEdit }) => (
     </div>
     <div className="article-list__actions">
       {onEdit && <button className="btn btn--icon" title="Edit article" onClick={() => onEdit(a.id)} aria-label={`Edit ${a.title || 'Untitled'}`}>✏️</button>}
-      {a.status === 'draft' && onPublish && <button className="btn btn--icon" title="Publish article" onClick={() => onPublish(a.id)} aria-label={`Publish ${a.title || 'Untitled'}`}>🚀</button>}
+      {a.status === 'draft' && onPublish && (
+        <button
+          className="btn btn--primary btn--small"
+          title="Publish article"
+          onClick={() => onPublish(a.id)}
+          aria-label={`Publish ${a.title || 'Untitled'}`}
+        >
+          Publish
+        </button>
+      )}
     </div>
   </li>
 );

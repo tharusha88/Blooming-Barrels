@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { getStoredUser, getStoredToken } from '../utils/jwt';
+import { getStoredUser, isAuthenticated } from '../utils/jwt';
 
 /**
  * Usage:
@@ -9,10 +9,17 @@ import { getStoredUser, getStoredToken } from '../utils/jwt';
  */
 export default function ProtectedRoute({ roles, children }) {
   const location = useLocation();
-  const token = getStoredToken();
+  const isAuthed = isAuthenticated();
   const user = getStoredUser();
+  
+  useEffect(() => {
+    // Store the current path for redirect after login
+    if (!isAuthed) {
+      localStorage.setItem('redirectAfterLogin', location.pathname);
+    }
+  }, [isAuthed, location.pathname]);
 
-  if (!token || !user) {
+  if (!isAuthed || !user) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 

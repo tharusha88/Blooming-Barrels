@@ -24,6 +24,12 @@ function ShopCart({ cart, setCart }) {
   };
 
   const handleCheckout = async () => {
+    const token = localStorage.getItem('authToken');
+    if (!token) {
+      alert('Please login to proceed with checkout');
+      navigate('/login', { state: { returnTo: '/cart' } });
+      return;
+    }
     navigate('/checkout');
   };
 

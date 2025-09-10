@@ -4,11 +4,11 @@ class Order {
     public function __construct($db) {
         $this->db = $db;
     }
-    public function createOrder($user_id, $items, $total) {
+    public function createOrder($user_id, $items, $total, $status = 'confirmed') {
         $this->db->beginTransaction();
         try {
-            $stmt = $this->db->prepare("INSERT INTO orders (user_id, total, status, created_at) VALUES (?, ?, 'pending', NOW())");
-            $stmt->execute([$user_id, $total]);
+            $stmt = $this->db->prepare("INSERT INTO order_history (user_id, total, status, created_at) VALUES (?, ?, ?, NOW())");
+            $stmt->execute([$user_id, $total, $status]);
             $order_id = $this->db->lastInsertId();
             $itemStmt = $this->db->prepare("INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)");
             foreach ($items as $item) {
