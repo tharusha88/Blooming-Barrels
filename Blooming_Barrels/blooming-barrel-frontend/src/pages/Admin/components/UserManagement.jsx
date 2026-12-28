@@ -1,370 +1,89 @@
-import React, { useState, useEffect } from 'react';
-import { FaPlus, FaEdit, FaTrash, FaUser } from 'react-icons/fa';
+import { useCallback, useState } from 'react';
 import { toast } from 'react-toastify';
-import AdminCard from './AdminCard';
+import { useAuth } from '../../../context/useAuth';
+import useRequest from '../../../hooks/useRequest';
+import { deleteUser, getRoles, getUsers } from '../../../utils/api';
+import { formatDate } from '../../../utils/format';
+import { countOf, fullName, toLabel } from '../../../utils/labels';
+import AddUserForm from './AddUserForm';
+import AdminPage from './AdminPage';
 import AdminTable from './AdminTable';
+import ConfirmDialog from './ConfirmDialog';
+import EditUserForm from './EditUserForm';
+import Pagination from './Pagination';
+import RequestState from './RequestState';
 import SearchBar from './SearchBar';
-import StatCard from './StatCard';
-import LoadingSpinner from './LoadingSpinner';
-import { getUsers } from '../../../utils/api';
-import './UserManagement.css';
 
-const UserManagement = () => {
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
-  const [formData, setFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-  // role_id removed
-    address: '',
-    date_of_birth: '',
-    password: ''
-  });
-  const [pagination, setPagination] = useState({
-    page: 1,
-    perPage: 10,
-    total: 0,
-    totalPages: 0
-  });
+const PER_PAGE = 10;
+const COLUMNS = [
+  { key: 'name', title: 'Name', render: (user) => fullName(user) || 'No name' },
+  { key: 'email', title: 'Email' },
+  { key: 'role', title: 'Role', render: (user) => toLabel(user.role_name || user.role?.name || user.role) || 'None' },
+  { key: 'created_at', title: 'Joined', render: (user) => formatDate(user.created_at) || 'Unknown' },
+];
 
-  // Load users from API
-  const loadUsers = async (page = 1, search = '') => {
-    try {
-      setLoading(true);
-      const response = await getUsers({ page, perPage: pagination.perPage, search });
-      
-      if (response.success) {
-        setUsers(response.data.users);
-        setPagination({
-          page: response.data.pagination.page,
-          perPage: response.data.pagination.perPage,
-          total: response.data.pagination.total,
-          totalPages: response.data.pagination.totalPages
-        });
-      } else {
-        toast.error(response.error || 'Failed to load users');
-      }
-    } catch (error) {
-      console.error('Error loading users:', error);
-      toast.error('Failed to load users');
-    } finally {
-      setLoading(false);
-    }
+export default function UserManagement() {
+  const { user: me } = useAuth();
+  const [query, setQuery] = useState({ page: 1, search: '' });
+  const [dialog, setDialog] = useState(null); // { kind: 'add' | 'edit' | 'delete', user }
+  const { page, search } = query;
+
+  const load = useCallback(() => getUsers({ page, perPage: PER_PAGE, search }), [page, search]);
+  const users = useRequest(load);
+  const roleList = useRequest(getRoles);
+  const roles = roleList.data?.data || [];
+  const onSearch = useCallback((words) => setQuery((before) => (before.search === words ? before : { page: 1, search: words })), []);
+  const close = () => setDialog(null);
+
+  const removeUser = async () => {
+    const result = await deleteUser(dialog.user.id);
+    if (!result.success) return result;
+    toast.success(`${fullName(dialog.user)} deleted`);
+    close();
+    if (page > 1 && users.data.data.users.length === 1) setQuery({ page: page - 1, search });
+    else users.reload();
+    return result;
   };
-
-  useEffect(() => {
-    loadUsers(1, searchTerm);
-  }, [searchTerm]);
-
-  const filteredUsers = users; // API already handles search filtering
-
-  const handleDeleteUser = async (userId) => {
-    if (window.confirm('Are you sure you want to delete this user?')) {
-      try {
-        const response = await deleteUser(userId);
-        if (response.success) {
-          toast.success('User deleted successfully');
-          loadUsers(pagination.page, searchTerm); // Reload current page
-        } else {
-          toast.error(response.error || 'Error deleting user');
-        }
-      } catch (error) {
-        console.error('Error deleting user:', error);
-        toast.error('Error deleting user');
-      }
-    }
-  };
-
-  const handleEditUser = (user) => {
-    setEditingUser(user);
-    setFormData({
-      firstName: user.first_name || '',
-      lastName: user.last_name || '',
-      email: user.email || '',
-  // role_id removed
-      address: user.address || '',
-      date_of_birth: user.date_of_birth || '',
-      password: '' // Don't prefill password for security
-    });
-  };
-
-  const handleSaveUser = async () => {
-    try {
-      let response;
-      
-      if (editingUser) {
-        // Update existing user
-        const updateData = {
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          email: formData.email,
-          // role_id removed
-          address: formData.address,
-          date_of_birth: formData.date_of_birth,
-          ...(formData.password && { password: formData.password }) // Only include password if provided
-        };
-        
-        console.log('Updating user with data:', updateData);
-        response = await updateUser(editingUser.id, updateData);
-        console.log('Update response:', response);
-        
-        if (response.success) {
-          toast.success('User updated successfully');
-        } else {
-          toast.error(response.error || 'Error updating user');
-          return;
-        }
-      } else {
-        // Create new user
-        if (!formData.password) {
-          toast.error('Password is required for new users');
-          return;
-        }
-        
-        response = await createUser({
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          email: formData.email,
-          // role_id removed
-          address: formData.address,
-          date_of_birth: formData.date_of_birth,
-          password: formData.password
-        });
-        
-        if (response.success) {
-          toast.success('User created successfully');
-        } else {
-          toast.error(response.error || 'Error creating user');
-          return;
-        }
-      }
-      
-      // Reset form and reload users
-      setEditingUser(null);
-      setShowAddModal(false);
-      setFormData({
-        firstName: '',
-        lastName: '',
-        email: '',
-  // role_id removed
-        address: '',
-        date_of_birth: '',
-        password: ''
-      });
-      
-      loadUsers(pagination.page, searchTerm);
-      
-    } catch (error) {
-      console.error('Error saving user:', error);
-      toast.error('Error saving user');
-    }
-  };
-
-  const handleCancelEdit = () => {
-    setEditingUser(null);
-    setShowAddModal(false);
-    setFormData({
-      firstName: '',
-      lastName: '',
-      email: '',
-  // role_id removed
-      address: '',
-      date_of_birth: '',
-      password: ''
-    });
-  };
-
-  if (loading) {
-    return <LoadingSpinner message="Loading users..." />;
-  }
-
-  const addButton = (
-    <button 
-      className="admin-btn"
-      onClick={() => setShowAddModal(true)}
-    >
-      <FaPlus /> Add New User
-    </button>
-  );
-
-  const tableColumns = [
-    {
-      key: 'id',
-      title: 'ID',
-      render: (value) => value
-    },
-    {
-      key: 'name',
-      title: 'Name',
-      render: (value, user) => (
-        <div className="user-info">
-          <FaUser />
-          {`${user.first_name || ''} ${user.last_name || ''}`.trim() || 'N/A'}
-        </div>
-      )
-    },
-    {
-      key: 'email',
-      title: 'Email',
-      render: (value) => value
-    },
-    {
-      key: 'created_at',
-      title: 'Created',
-      render: (value) => new Date(value).toLocaleDateString()
-    }
-  ];
 
   return (
-    <div className="user-management">
-      <AdminCard title="User Management" actions={addButton}>
-        <SearchBar
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder="Search users by name or email..."
-        />
+    <AdminPage
+      title="Users"
+      actions={<button type="button" className="bb-btn" disabled={roleList.loading} onClick={() => setDialog({ kind: 'add' })}>Add user</button>}
+    >
+      <div className="admin-toolbar"><SearchBar label="Search by name or email" onSearch={onSearch} delay={300} /></div>
 
-        <AdminTable 
-          columns={tableColumns}
-          data={filteredUsers}
-          onEdit={handleEditUser}
-          onDelete={(user) => handleDeleteUser(user.id)}
-          loading={loading}
-        />
-        
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="pagination">
-            <button 
-              onClick={() => loadUsers(1, searchTerm)}
-              disabled={pagination.page === 1}
-            >
-              First
-            </button>
-            <button 
-              onClick={() => loadUsers(pagination.page - 1, searchTerm)}
-              disabled={pagination.page === 1}
-            >
-              Previous
-            </button>
-            <span className="pagination-info">
-              Page {pagination.page} of {pagination.totalPages} 
-              ({pagination.total} total users)
-            </span>
-            <button 
-              onClick={() => loadUsers(pagination.page + 1, searchTerm)}
-              disabled={pagination.page === pagination.totalPages}
-            >
-              Next
-            </button>
-            <button 
-              onClick={() => loadUsers(pagination.totalPages, searchTerm)}
-              disabled={pagination.page === pagination.totalPages}
-            >
-              Last
-            </button>
-          </div>
+      <RequestState request={users} loading="Loading users" failed="Users could not load">
+        {({ data }) => (
+          <>
+            <AdminTable
+              caption="Users" columns={COLUMNS} rows={data?.users || []} busy={users.loading}
+              empty={search ? `No one matches "${search}". Try part of a name or email.` : 'There are no users yet. Add the first one.'}
+              actions={(user) => (
+                <>
+                  <button type="button" className="admin-act" aria-label={`Edit ${fullName(user)}`} onClick={() => setDialog({ kind: 'edit', user })}>Edit</button>
+                  {Number(user.id) !== Number(me?.id) && (
+                    <button type="button" className="admin-act admin-act--danger" aria-label={`Delete ${fullName(user)}`} onClick={() => setDialog({ kind: 'delete', user })}>Delete</button>
+                  )}
+                </>
+              )}
+            />
+            <Pagination
+              page={page} totalPages={data?.pagination?.totalPages || 1} busy={users.loading}
+              summary={countOf(data?.pagination?.total ?? data?.users?.length, 'user')}
+              onChange={(next) => setQuery({ page: next, search })}
+            />
+          </>
         )}
-      </AdminCard>
+      </RequestState>
 
-      {/* User Stats */}
-      <div className="stats-grid">
-        <StatCard
-          title="Total Users"
-          value={pagination.total}
+      {dialog?.kind === 'add' && <AddUserForm roles={roles} onClose={close} onUserAdded={users.reload} />}
+      {dialog?.kind === 'edit' && <EditUserForm user={dialog.user} roles={roles} onClose={close} onSaved={users.reload} />}
+      {dialog?.kind === 'delete' && (
+        <ConfirmDialog
+          title={`Delete ${fullName(dialog.user)}?`} text={`${dialog.user.email} will no longer be able to sign in.`}
+          confirmLabel="Delete user" busyLabel="Deleting user" onConfirm={removeUser} onClose={close}
         />
-  {/* StatCards for admin/regular users by role removed */}
-      </div>
-
-      {/* Edit/Add User Modal */}
-      {(showAddModal || editingUser) && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="modal-header">
-              <h3>{editingUser ? 'Edit User' : 'Add New User'}</h3>
-              <button className="close-btn" onClick={handleCancelEdit}>×</button>
-            </div>
-            <div className="modal-body">
-              <form onSubmit={(e) => { e.preventDefault(); handleSaveUser(); }}>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>First Name</label>
-                    <input
-                      type="text"
-                      value={formData.firstName}
-                      onChange={(e) => setFormData({...formData, firstName: e.target.value})}
-                      required
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Last Name</label>
-                    <input
-                      type="text"
-                      value={formData.lastName}
-                      onChange={(e) => setFormData({...formData, lastName: e.target.value})}
-                      required
-                    />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label>Email</label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({...formData, email: e.target.value})}
-                    required
-                  />
-                </div>
-                <div className="form-row">
-                  {/* Role selection removed */}
-                  <div className="form-group">
-                    <label>Date of Birth</label>
-                    <input
-                      type="date"
-                      value={formData.date_of_birth}
-                      onChange={(e) => setFormData({...formData, date_of_birth: e.target.value})}
-                    />
-                  </div>
-                </div>
-                <div className="form-group">
-                  <label>Address</label>
-                  <textarea
-                    value={formData.address}
-                    onChange={(e) => setFormData({...formData, address: e.target.value})}
-                    rows="3"
-                  />
-                </div>
-                {!editingUser && (
-                  <div className="form-group">
-                    <label>Password</label>
-                    <input
-                      type="password"
-                      value={formData.password || ''}
-                      onChange={(e) => setFormData({...formData, password: e.target.value})}
-                      required={!editingUser}
-                      placeholder="Enter password for new user"
-                    />
-                  </div>
-                )}
-                <div className="modal-actions">
-                  <button type="button" className="btn btn-secondary" onClick={handleCancelEdit}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    {editingUser ? 'Update User' : 'Create User'}
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        </div>
       )}
-    </div>
+    </AdminPage>
   );
-};
-
-export default UserManagement;
+}

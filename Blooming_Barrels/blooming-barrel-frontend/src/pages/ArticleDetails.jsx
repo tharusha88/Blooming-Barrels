@@ -1,59 +1,68 @@
-import { getStoredUser } from '../utils/jwt';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import CommentSection from '../components/CommentSection';
-import '../components/comment-section.css';
+import Photo from '../components/Photo';
+import StateMessage from '../components/StateMessage';
+import GuidePlants from '../components/GuidePlants';
+import { getArticle } from '../utils/api';
+import { formatDate } from '../utils/format';
+import { safeHtml } from '../utils/safeHtml';
+import './ArticleDetails.css';
 
-import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
-import "./ArticleDetails.css";
+function Article({ article }) {
+  const html = useMemo(() => safeHtml(article.content), [article.content]);
+  const minutes = Number(article.read_time) || null;
+  const [lostPhoto, setLostPhoto] = useState(null); // A missing picture leaves no empty box behind.
+  const photo = article.featured_image;
+  return (
+    <>
+      <title>{`${article.title} | Blooming Barrels`}</title>
+      <article>
+        <header className="read-head">
+          <Link className="read-back" to="/blog">All care guides</Link>
+          <h1 className="read-title">{article.title}</h1>
+          <p className="read-meta">
+            {article.author && <span>By {article.author}</span>}
+            <span>{formatDate(article.published_at)}</span>
+            {minutes && <span>{minutes} min read</span>}
+          </p>
+        </header>
+        {photo && lostPhoto !== photo && <div className="read-frame"><Photo src={photo} loading="eager" onError={() => setLostPhoto(photo)} /></div>}
+        <div className="read-body" dangerouslySetInnerHTML={{ __html: html }} />
+      </article>
+      <GuidePlants />
+      <CommentSection articleId={article.id} />
+    </>
+  );
+}
 
 export default function ArticleDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const [article, setArticle] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
 
+  const [tries, setTries] = useState(0);
 
+  // A late reply for a page you already left is ignored.
   useEffect(() => {
-    axios.get(`/api/articles/${id}`)
-      .then(res => {
-        // Handle both { ...article fields... } and { article: { ... } }
-        if (res.data && typeof res.data === 'object') {
-          if (res.data.article) {
-            setArticle(res.data.article);
-          } else {
-            setArticle(res.data);
-          }
-        } else {
-          setArticle(null);
-        }
-      })
-      .catch(err => setError("Failed to load article."))
-      .finally(() => setLoading(false));
-  }, [id]);
+    let current = true;
+    getArticle(id).then((next) => { if (current) setResult({ ...next, id }); });
+    return () => { current = false; };
+  }, [id, tries]);
 
-  if (loading) return <div className="article-details-page"><div>Loading...</div></div>;
-  if (error) return <div className="article-details-page"><div>{error}</div></div>;
-  if (!article) return <div className="article-details-page"><div>Article not found.</div></div>;
-
-  const user = getStoredUser();
+  const ready = result?.id === id;
+  const found = ready && result.success && result.article?.title;
+  const missing = ready && !found && (result.success || result.status === 404);
   return (
-    <div className="article-details-page">
-      <button onClick={() => navigate(-1)}>← Back</button>
-      <div className="article-details">
-        {article.featured_image && (
-          <img src={article.featured_image} alt={article.title} />
-        )}
-        <h1>{article.title}</h1>
-        <div className="meta">
-          <span>{article.category_name}</span> | <span>{new Date(article.published_at).toLocaleDateString()}</span>
-        </div>
-        <div className="excerpt">{article.excerpt}</div>
-        <div className="content">{article.content}</div>
-      </div>
-      {/* Comment Section */}
-      <CommentSection articleId={article.id} currentUser={user} />
+    <div className="bb-page bb-wrap read">
+      {!ready && <StateMessage busy title="Fetching this guide" />}
+      {ready && !found && (
+        <StateMessage
+          title={missing ? 'This guide is not here' : 'This guide could not load'}
+          text={missing ? 'It may have been taken down or moved.' : result.error}
+          action={missing ? { label: 'See all care guides', to: '/blog' } : { label: 'Try again', onClick: () => setTries(tries + 1) }}
+        />
+      )}
+      {found && <Article key={id} article={result.article} />}
     </div>
   );
 }

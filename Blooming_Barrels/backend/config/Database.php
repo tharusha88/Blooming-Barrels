@@ -1,11 +1,13 @@
 <?php
 
+require_once __DIR__ . '/constants.php';
+
 class Database {
+    private static $conn = null; // one connection per request, shared by every model
     private $host;
     private $db_name;
     private $username;
     private $password;
-    private $conn;
 
     public function __construct() {
         $this->host = DB_HOST;
@@ -15,7 +17,9 @@ class Database {
     }
 
     public function getConnection() {
-        $this->conn = null;
+        if (self::$conn !== null) {
+            return self::$conn;
+        }
 
         try {
             $dsn = "mysql:host=" . $this->host . ";dbname=" . $this->db_name . ";charset=utf8mb4";
@@ -24,20 +28,19 @@ class Database {
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES => false,
             ];
-            
-            $this->conn = new PDO($dsn, $this->username, $this->password, $options);
-        } catch(PDOException $exception) {
+
+            self::$conn = new PDO($dsn, $this->username, $this->password, $options);
+        } catch (PDOException $exception) {
             error_log("Connection error: " . $exception->getMessage());
             throw new Exception("Database connection failed");
         }
 
-        return $this->conn;
+        return self::$conn;
     }
 
     public function testConnection() {
         try {
-            $conn = $this->getConnection();
-            return $conn !== null;
+            return $this->getConnection() !== null;
         } catch (Exception $e) {
             return false;
         }

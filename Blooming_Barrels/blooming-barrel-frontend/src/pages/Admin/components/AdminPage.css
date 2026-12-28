@@ -1,0 +1,9 @@
+/* Working pages run smaller and tighter than the public site. */
+.admin-work { font-size: var(--text-sm); font-variant-numeric: lining-nums; }
+.bb-page.admin-work { padding-top: calc(var(--nav-height) + 2rem); }
+
+.admin-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.5rem; }
+.admin-title { font-size: 3rem; }
+.admin-work :is(h2, h3) { font-family: var(--font); line-height: 1.25; }
+.admin-intro { max-width: 40rem; margin-top: 0.4rem; color: var(--muted); }
+.admin-head-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }

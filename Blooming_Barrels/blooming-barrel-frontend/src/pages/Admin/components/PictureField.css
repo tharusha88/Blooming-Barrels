@@ -1,0 +1,8 @@
+.picture-field { display: flex; flex-wrap: wrap; align-items: center; gap: 1.25rem; }
+.picture-frame { display: grid; place-items: center; flex: none; width: 7.5rem; aspect-ratio: 3 / 4; overflow: hidden; font-size: var(--text-sm); color: var(--muted); background: var(--mist-100); }
+.picture-frame--wide { width: 13rem; aspect-ratio: 16 / 9; }
+.picture-frame > .photo { width: 100%; height: 100%; object-fit: cover; }
+.picture-copy { display: grid; flex: 1 1 14rem; justify-items: start; gap: 0.5rem; }
+.picture-copy .admin-notice { margin-bottom: 0; }
+.picture-input:focus-visible + label { outline: 3px solid var(--focus); outline-offset: 3px; }
+.picture-input:disabled + label { cursor: not-allowed; opacity: 0.55; }

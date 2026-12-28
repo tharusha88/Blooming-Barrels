@@ -1,399 +1,232 @@
 <?php
 
 require_once __DIR__ . '/../config/Database.php';
-require_once __DIR__ . '/../utils/Response.php';
+require_once __DIR__ . '/../utils/helpers.php';
 
+// Routes check that the caller is an admin before any of this runs: see routes/adminRoutes.php
 class RoleController {
+    // The site looks these roles up by name, so they cannot be renamed or deleted
+    const BUILT_IN = ['admin', 'registered_customer', 'garden_expert', 'gardening_team_member', 'gardening_team_manager'];
     private $db;
 
-    public function __construct() {
-        $database = new Database();
-        $this->db = $database->getConnection();
+    public function __construct($db = null) {
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
-    // Get all roles with their permissions
+    // Get all roles with the ids of their permissions
     public function getRoles() {
-        try {
-            setCorsHeaders();
-            
-            // TODO: Re-enable admin check after testing
-            // Check admin access
-            // if (session_status() === PHP_SESSION_NONE) {
-            //     session_start();
-            // }
-            
-            // if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-            //     Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-            //     return;
-            // }
+        $stmt = $this->db->prepare("
+            SELECT 
+                r.id,
+                r.name,
+                r.description,
+                r.created_at,
+                COUNT(DISTINCT rp.permission_id) as permission_count,
+                COUNT(DISTINCT u.id) as user_count
+            FROM roles r
+            LEFT JOIN role_permissions rp ON r.id = rp.role_id
+            LEFT JOIN users u ON r.id = u.role_id AND u.is_active = 1
+            GROUP BY r.id, r.name, r.description, r.created_at
+            ORDER BY r.id
+        ");
+        $stmt->execute();
+        $roles = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            // Get roles with permission counts and user counts
-            $query = "
-                SELECT 
-                    r.id,
-                    r.name,
-                    r.description,
-                    r.created_at,
-                    COUNT(DISTINCT rp.permission_id) as permission_count,
-                    COUNT(DISTINCT u.id) as user_count
-                FROM roles r
-                LEFT JOIN role_permissions rp ON r.id = rp.role_id
-                LEFT JOIN users u ON r.id = u.role_id AND u.is_active = 1
-                GROUP BY r.id, r.name, r.description, r.created_at
-                ORDER BY r.id
-            ";
-            
-            $stmt = $this->db->prepare($query);
-            $stmt->execute();
-            $roles = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            Response::json([
-                'success' => true,
-                'data' => $roles
-            ]);
-
-        } catch (Exception $e) {
-            error_log("Get roles error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to fetch roles'], 500);
+        $stmt = $this->db->prepare("SELECT role_id, permission_id FROM role_permissions ORDER BY permission_id");
+        $stmt->execute();
+        $permissions = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $permissions[$row['role_id']][] = (int)$row['permission_id'];
         }
+        foreach ($roles as &$role) {
+            $role['permissions'] = $permissions[$role['id']] ?? [];
+        }
+        unset($role);
+
+        Response::json(['success' => true, 'data' => $roles]);
     }
 
     // Get role details with permissions
     public function getRoleDetails($roleId) {
-        try {
-            setCorsHeaders();
-            
-            // TODO: Re-enable admin check after testing
-            // Check admin access
-            // if (session_status() === PHP_SESSION_NONE) {
-            //     session_start();
-            // }
-            
-            // if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-            //     Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-            //     return;
-            // }
+        $role = $this->findRole($roleId);
+        $stmt = $this->db->prepare("
+            SELECT p.* 
+            FROM permissions p 
+            INNER JOIN role_permissions rp ON p.id = rp.permission_id 
+            WHERE rp.role_id = ?
+            ORDER BY p.category, p.name
+        ");
+        $stmt->execute([$roleId]);
 
-            // Get role information
-            $stmt = $this->db->prepare("SELECT * FROM roles WHERE id = ?");
-            $stmt->execute([$roleId]);
-            $role = $stmt->fetch(PDO::FETCH_ASSOC);
-
-            if (!$role) {
-                Response::json(['success' => false, 'error' => 'Role not found'], 404);
-                return;
-            }
-
-            // Get role permissions
-            $stmt = $this->db->prepare("
-                SELECT p.* 
-                FROM permissions p 
-                INNER JOIN role_permissions rp ON p.id = rp.permission_id 
-                WHERE rp.role_id = ?
-                ORDER BY p.category, p.name
-            ");
-            $stmt->execute([$roleId]);
-            $permissions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            Response::json([
-                'success' => true,
-                'data' => [
-                    'role' => $role,
-                    'permissions' => $permissions
-                ]
-            ]);
-
-        } catch (Exception $e) {
-            error_log("Get role details error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to fetch role details'], 500);
-        }
+        Response::json([
+            'success' => true,
+            'data' => [
+                'role' => $role,
+                'permissions' => $stmt->fetchAll(PDO::FETCH_ASSOC)
+            ]
+        ]);
     }
 
     // Get all available permissions
     public function getPermissions() {
-        try {
-            setCorsHeaders();
-            
-            // TODO: Re-enable admin check after testing
-            // Check admin access
-            // if (session_status() === PHP_SESSION_NONE) {
-            //     session_start();
-            // }
-            
-            // if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-            //     Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-            //     return;
-            // }
+        $stmt = $this->db->prepare("SELECT * FROM permissions ORDER BY category, name");
+        $stmt->execute();
+        $permissions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-            $stmt = $this->db->prepare("
-                SELECT * FROM permissions 
-                ORDER BY category, name
-            ");
-            $stmt->execute();
-            $permissions = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-            // Group permissions by category
-            $groupedPermissions = [];
-            foreach ($permissions as $permission) {
-                $category = $permission['category'] ?? 'other';
-                if (!isset($groupedPermissions[$category])) {
-                    $groupedPermissions[$category] = [];
-                }
-                $groupedPermissions[$category][] = $permission;
-            }
-
-            Response::json([
-                'success' => true,
-                'data' => [
-                    'permissions' => $permissions,
-                    'grouped' => $groupedPermissions
-                ]
-            ]);
-
-        } catch (Exception $e) {
-            error_log("Get permissions error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to fetch permissions'], 500);
+        // Group permissions by category
+        $groupedPermissions = [];
+        foreach ($permissions as $permission) {
+            $groupedPermissions[$permission['category'] ?: 'other'][] = $permission;
         }
+
+        Response::json([
+            'success' => true,
+            'data' => [
+                'permissions' => $permissions,
+                'grouped' => $groupedPermissions
+            ]
+        ]);
     }
 
     // Update role permissions
     public function updateRolePermissions($roleId) {
-        try {
-            setCorsHeaders();
-            
-            // Check admin access
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
-            }
-            
-            if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-                Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-                return;
-            }
-
-            $input = json_decode(file_get_contents('php://input'), true);
-            
-            if (!$input || !isset($input['permissions'])) {
-                Response::json(['success' => false, 'error' => 'Invalid input data'], 400);
-                return;
-            }
-
-            // Check if role exists
-            $stmt = $this->db->prepare("SELECT id FROM roles WHERE id = ?");
-            $stmt->execute([$roleId]);
-            if (!$stmt->fetch()) {
-                Response::json(['success' => false, 'error' => 'Role not found'], 404);
-                return;
-            }
-
-            // Start transaction
-            $this->db->beginTransaction();
-
-            try {
-                // Remove existing permissions for this role
-                $stmt = $this->db->prepare("DELETE FROM role_permissions WHERE role_id = ?");
-                $stmt->execute([$roleId]);
-
-                // Add new permissions
-                if (!empty($input['permissions'])) {
-                    $stmt = $this->db->prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)");
-                    foreach ($input['permissions'] as $permissionId) {
-                        $stmt->execute([$roleId, $permissionId]);
-                    }
-                }
-
-                $this->db->commit();
-
-                Response::json([
-                    'success' => true,
-                    'message' => 'Role permissions updated successfully'
-                ]);
-
-            } catch (Exception $e) {
-                $this->db->rollback();
-                throw $e;
-            }
-
-        } catch (Exception $e) {
-            error_log("Update role permissions error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to update role permissions'], 500);
+        $this->findRole($roleId);
+        $input = getJsonInput();
+        if (!isset($input['permissions'])) {
+            Response::error('Send the list of permissions for this role.', 422);
         }
+        $permissions = $this->readPermissions($input);
+        $this->inTransaction(function () use ($roleId, $permissions) {
+            $this->savePermissions($roleId, $permissions);
+        });
+        Response::json(['success' => true, 'message' => 'Role permissions updated successfully']);
     }
 
     // Create new role
     public function createRole() {
-        try {
-            setCorsHeaders();
-            
-            // Check admin access
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
-            }
-            
-            if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-                Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-                return;
-            }
-
-            $input = json_decode(file_get_contents('php://input'), true);
-            
-            if (!$input || empty($input['name'])) {
-                Response::json(['success' => false, 'error' => 'Role name is required'], 400);
-                return;
-            }
-
-            // Check if role name already exists
-            $stmt = $this->db->prepare("SELECT id FROM roles WHERE name = ?");
-            $stmt->execute([$input['name']]);
-            if ($stmt->fetch()) {
-                Response::json(['success' => false, 'error' => 'Role name already exists'], 409);
-                return;
-            }
-
-            // Create role
+        $input = getJsonInput();
+        $name = $this->readName($input, 0);
+        $permissions = $this->readPermissions($input);
+        $roleId = $this->inTransaction(function () use ($name, $input, $permissions) {
             $stmt = $this->db->prepare("INSERT INTO roles (name, description) VALUES (?, ?)");
-            $result = $stmt->execute([
-                $input['name'],
-                $input['description'] ?? ''
-            ]);
+            $stmt->execute([$name, textInput($input, 'description')]);
+            $roleId = (int)$this->db->lastInsertId();
+            $this->savePermissions($roleId, $permissions);
+            return $roleId;
+        });
 
-            if ($result) {
-                $roleId = $this->db->lastInsertId();
-
-                // Add permissions if provided
-                if (!empty($input['permissions'])) {
-                    $stmt = $this->db->prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)");
-                    foreach ($input['permissions'] as $permissionId) {
-                        $stmt->execute([$roleId, $permissionId]);
-                    }
-                }
-
-                Response::json([
-                    'success' => true,
-                    'message' => 'Role created successfully',
-                    'data' => ['id' => $roleId]
-                ], 201);
-            } else {
-                Response::json(['success' => false, 'error' => 'Failed to create role'], 500);
-            }
-
-        } catch (Exception $e) {
-            error_log("Create role error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to create role'], 500);
-        }
+        Response::json([
+            'success' => true,
+            'message' => 'Role created successfully',
+            'data' => ['id' => $roleId]
+        ], 201);
     }
 
-    // Update role
+    // Update role. Takes any of name, description and permissions.
     public function updateRole($roleId) {
-        try {
-            setCorsHeaders();
-            
-            // Check admin access
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
-            }
-            
-            if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-                Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-                return;
-            }
-
-            $input = json_decode(file_get_contents('php://input'), true);
-            
-            if (!$input) {
-                Response::json(['success' => false, 'error' => 'Invalid input data'], 400);
-                return;
-            }
-
-            // Check if role exists
-            $stmt = $this->db->prepare("SELECT id FROM roles WHERE id = ?");
-            $stmt->execute([$roleId]);
-            if (!$stmt->fetch()) {
-                Response::json(['success' => false, 'error' => 'Role not found'], 404);
-                return;
-            }
-
-            // Update role
-            $updateFields = [];
-            $params = [];
-
-            if (isset($input['name'])) {
-                $updateFields[] = "name = ?";
-                $params[] = $input['name'];
-            }
-
-            if (isset($input['description'])) {
-                $updateFields[] = "description = ?";
-                $params[] = $input['description'];
-            }
-
-            if (!empty($updateFields)) {
-                $params[] = $roleId;
-                $query = "UPDATE roles SET " . implode(', ', $updateFields) . " WHERE id = ?";
-                $stmt = $this->db->prepare($query);
-                $stmt->execute($params);
-            }
-
-            Response::json([
-                'success' => true,
-                'message' => 'Role updated successfully'
-            ]);
-
-        } catch (Exception $e) {
-            error_log("Update role error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to update role'], 500);
+        $role = $this->findRole($roleId);
+        $input = getJsonInput();
+        $name = array_key_exists('name', $input) ? $this->readName($input, $roleId) : $role['name'];
+        $description = array_key_exists('description', $input) ? textInput($input, 'description') : $role['description'];
+        $permissions = isset($input['permissions']) ? $this->readPermissions($input) : null;
+        if ($name !== $role['name'] && $this->isBuiltIn($role)) {
+            Response::error('The site looks this role up by name, so it cannot be renamed.', 409);
         }
+
+        $this->inTransaction(function () use ($roleId, $name, $description, $permissions) {
+            $stmt = $this->db->prepare("UPDATE roles SET name = ?, description = ? WHERE id = ?");
+            $stmt->execute([$name, $description, $roleId]);
+            if ($permissions !== null) {
+                $this->savePermissions($roleId, $permissions);
+            }
+        });
+        Response::json(['success' => true, 'message' => 'Role updated successfully']);
     }
 
     // Delete role
     public function deleteRole($roleId) {
+        $role = $this->findRole($roleId);
+        if ($this->isBuiltIn($role)) {
+            Response::error('The site needs this role, so it cannot be deleted.', 409);
+        }
+        // Closed accounts count too, because their rows still point to the role
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM users WHERE role_id = ?");
+        $stmt->execute([$roleId]);
+        if ((int)$stmt->fetchColumn() > 0) {
+            Response::error('Some accounts still have this role. Give them another role first.', 409);
+        }
+
+        // This also deletes the role's rows in role_permissions
+        $stmt = $this->db->prepare("DELETE FROM roles WHERE id = ?");
+        $stmt->execute([$roleId]);
+        Response::json(['success' => true, 'message' => 'Role deleted successfully']);
+    }
+
+    private function findRole($roleId) {
+        $stmt = $this->db->prepare("SELECT * FROM roles WHERE id = ?");
+        $stmt->execute([$roleId]);
+        $role = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$role) {
+            Response::error('We could not find that role.', 404);
+        }
+        return $role;
+    }
+
+    private function isBuiltIn($role) {
+        return in_array(normaliseRole($role['name']), self::BUILT_IN, true);
+    }
+
+    private function readName($input, $roleId) {
+        $name = textInput($input, 'name');
+        if ($name === '' || strlen($name) > 50) {
+            Response::error('Give the role a name of up to 50 characters.', 422);
+        }
+        $stmt = $this->db->prepare("SELECT id FROM roles WHERE name = ? AND id <> ?");
+        $stmt->execute([$name, $roleId]);
+        if ($stmt->fetch()) {
+            Response::error('Another role already has this name.', 409);
+        }
+        return $name;
+    }
+
+    // The permission ids that were sent, without repeats. Stops if one of them does not exist.
+    private function readPermissions($input) {
+        $sent = $input['permissions'] ?? [];
+        if (!is_array($sent)) {
+            Response::error('Permissions must be a list.', 422);
+        }
+        $ids = array_values(array_unique(array_map('positiveInt', $sent), SORT_REGULAR));
+        $stmt = $this->db->prepare("SELECT id FROM permissions WHERE id = ?");
+        foreach ($ids as $id) {
+            $stmt->execute([$id]);
+            if ($stmt->fetchColumn() === false) {
+                Response::error('Choose permissions from the list.', 422);
+            }
+        }
+        return $ids;
+    }
+
+    // Admins may do everything, so their roles always hold every permission whatever was sent
+    private function savePermissions($roleId, $permissions) {
+        if (normaliseRole($this->findRole($roleId)['name']) === 'admin') {
+            $permissions = $this->db->query("SELECT id FROM permissions")->fetchAll(PDO::FETCH_COLUMN);
+        }
+        $this->db->prepare("DELETE FROM role_permissions WHERE role_id = ?")->execute([$roleId]);
+        $stmt = $this->db->prepare("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)");
+        foreach ($permissions as $permissionId) {
+            $stmt->execute([$roleId, $permissionId]);
+        }
+    }
+
+    private function inTransaction($work) {
+        $this->db->beginTransaction();
         try {
-            setCorsHeaders();
-            
-            // Check admin access
-            if (session_status() === PHP_SESSION_NONE) {
-                session_start();
-            }
-            
-            if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
-                Response::json(['success' => false, 'error' => 'Admin access required'], 403);
-                return;
-            }
-
-            // Check if role exists
-            $stmt = $this->db->prepare("SELECT id FROM roles WHERE id = ?");
-            $stmt->execute([$roleId]);
-            if (!$stmt->fetch()) {
-                Response::json(['success' => false, 'error' => 'Role not found'], 404);
-                return;
-            }
-
-            // Check if role is in use
-            $stmt = $this->db->prepare("SELECT COUNT(*) as count FROM users WHERE role_id = ? AND is_active = 1");
-            $stmt->execute([$roleId]);
-            $result = $stmt->fetch(PDO::FETCH_ASSOC);
-            
-            if ($result['count'] > 0) {
-                Response::json(['success' => false, 'error' => 'Cannot delete role that is assigned to users'], 400);
-                return;
-            }
-
-            // Delete role (this will cascade delete role_permissions)
-            $stmt = $this->db->prepare("DELETE FROM roles WHERE id = ?");
-            $result = $stmt->execute([$roleId]);
-
-            if ($result) {
-                Response::json([
-                    'success' => true,
-                    'message' => 'Role deleted successfully'
-                ]);
-            } else {
-                Response::json(['success' => false, 'error' => 'Failed to delete role'], 500);
-            }
-
-        } catch (Exception $e) {
-            error_log("Delete role error: " . $e->getMessage());
-            Response::json(['success' => false, 'error' => 'Failed to delete role'], 500);
+            $result = $work();
+            $this->db->commit();
+            return $result;
+        } catch (Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
         }
     }
 }

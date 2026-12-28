@@ -1,244 +1,174 @@
-
 <?php
-
 require_once __DIR__ . '/../config/Database.php';
 
 class User {
     private $db;
     private $table = 'users';
 
-    public function __construct() {
-        $database = new Database();
-        $this->db = $database->getConnection();
+    public function __construct($db = null) {
+        $this->db = $db ?: (new Database())->getConnection();
     }
 
     public function getById($id) {
         return $this->findById($id);
     }
 
+    // Accounts made by the older version of the site only have the `password` column filled in
+    private function passwordHash($user) {
+        return $user['password_hash'] !== '' ? $user['password_hash'] : $user['password'];
+    }
+
     // Change password
     public function changePassword($id, $old_password, $new_password) {
         $user = $this->findById($id);
         if (!$user) {
-            return 'User not found';
+            return 'We could not find your account.';
         }
-        if (!password_verify($old_password, $user['password_hash'])) {
-            return 'Old password is incorrect';
+        if (!password_verify($old_password, $this->passwordHash($user))) {
+            return 'Your current password is not right.';
         }
-        $new_hash = password_hash($new_password, PASSWORD_DEFAULT);
-        $query = "UPDATE " . $this->table . " SET password_hash = ? WHERE id = ?";
-        $stmt = $this->db->prepare($query);
-        if ($stmt->execute([$new_hash, $id])) {
-            return true;
-        } else {
-            return 'Failed to update password';
-        }
+        $this->setPassword($id, $new_password);
+        return true;
     }
 
-    // Create new user
+    public function setPassword($id, $new_password) {
+        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET password_hash = ? WHERE id = ?");
+        return $stmt->execute([password_hash($new_password, PASSWORD_DEFAULT), $id]);
+    }
+
+    // Create new user. Returns the new id.
     public function create($data) {
-        try {
-            $query = "INSERT INTO " . $this->table . " 
-                     (first_name, last_name, email, password_hash, phone, address, date_of_birth, role_id) 
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-
-            $stmt = $this->db->prepare($query);
-            
-            // Hash the password if it's provided
-            $password_hash = isset($data['password']) ? password_hash($data['password'], PASSWORD_DEFAULT) : '';
-            
-            // Log incoming data
-            error_log('User create - Raw input data: ' . print_r($data, true));
-            
-            // Ensure role_id is set and is a valid integer
-            $role_id = isset($data['role_id']) ? (int)$data['role_id'] : DEFAULT_ROLE_ID;
-            error_log("User create - Using role_id: $role_id (Type: " . gettype($role_id) . ")");
-            
-            // Verify the role exists
-            $role_check = $this->db->prepare("SELECT id, name FROM roles WHERE id = ?");
-            $role_check->execute([$role_id]);
-            $role = $role_check->fetch(PDO::FETCH_ASSOC);
-            
-            if (!$role) {
-                error_log("User create - Invalid role_id: $role_id");
-                // Fall back to default role if specified role doesn't exist
-                $role_id = DEFAULT_ROLE_ID;
-                error_log("User create - Falling back to default role_id: $role_id");
-            } else {
-                error_log("User create - Valid role found: " . print_r($role, true));
-            }
-            
-            $params = [
-                $data['first_name'] ?? '',
-                $data['last_name'] ?? '',
-                $data['email'] ?? '',
-                $password_hash,
-                $data['phone'] ?? null,
-                $data['address'] ?? null,
-                $data['date_of_birth'] ?? null,
-                $role_id
-            ];
-            
-            error_log('User create - Final parameters: ' . print_r($params, true));
-            
-            $result = $stmt->execute($params);
-
-            if ($result) {
-                return $this->db->lastInsertId();
-            }
-            return false;
-        } catch (PDOException $e) {
-            error_log("User creation error: " . $e->getMessage());
-            return false;
-        }
+        // `name` and `password` are older columns that MySQL still needs a value for
+        $query = "INSERT INTO " . $this->table . " 
+                 (first_name, last_name, name, email, password_hash, password, phone, address, date_of_birth, role_id) 
+                 VALUES (?, ?, LEFT(?, 100), ?, ?, '', ?, ?, ?, ?)";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([
+            $data['first_name'],
+            $data['last_name'],
+            trim($data['first_name'] . ' ' . $data['last_name']),
+            $data['email'],
+            password_hash($data['password'], PASSWORD_DEFAULT),
+            $data['phone'] ?? null,
+            $data['address'] ?? null,
+            $data['date_of_birth'] ?? null,
+            $data['role_id'] ?? DEFAULT_ROLE_ID
+        ]);
+        return (int)$this->db->lastInsertId();
     }
 
     // Find user by email
     public function findByEmail($email) {
-        try {
-            $query = "SELECT u.*, r.name as role_name 
-                     FROM " . $this->table . " u 
-                     LEFT JOIN roles r ON u.role_id = r.id 
-                     WHERE u.email = ? AND u.is_active = 1";
-            
-            $stmt = $this->db->prepare($query);
-            $stmt->execute([$email]);
-            
-            return $stmt->fetch(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Find user by email error: " . $e->getMessage());
-            return false;
-        }
+        $query = "SELECT u.*, r.name as role_name 
+                 FROM " . $this->table . " u 
+                 LEFT JOIN roles r ON u.role_id = r.id 
+                 WHERE u.email = ? AND u.is_active = 1";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([$email]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     // Find user by ID
     public function findById($id) {
-        try {
-            $query = "SELECT u.*, r.name as role_name 
-                     FROM " . $this->table . " u 
-                     LEFT JOIN roles r ON u.role_id = r.id 
-                     WHERE u.id = ? AND u.is_active = 1";
-            
-            $stmt = $this->db->prepare($query);
-            $stmt->execute([$id]);
-            
-            return $stmt->fetch(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Find user by ID error: " . $e->getMessage());
-            return false;
-        }
+        $query = "SELECT u.*, r.name as role_name 
+                 FROM " . $this->table . " u 
+                 LEFT JOIN roles r ON u.role_id = r.id 
+                 WHERE u.id = ? AND u.is_active = 1";
+        $stmt = $this->db->prepare($query);
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     // Verify password
     public function verifyPassword($email, $password) {
         $user = $this->findByEmail($email);
-        if ($user && password_verify($password, $user['password_hash'])) {
+        if ($user && password_verify($password, $this->passwordHash($user))) {
             return $user;
         }
         return false;
     }
 
-    // Check if email exists
-    public function emailExists($email) {
-        try {
-            $query = "SELECT id FROM " . $this->table . " WHERE email = ?";
-            $stmt = $this->db->prepare($query);
-            $stmt->execute([$email]);
-            
-            return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
-        } catch (PDOException $e) {
-            error_log("Email exists check error: " . $e->getMessage());
-            return false;
-        }
+    // Check if another account already uses this email
+    public function emailExists($email, $except_id = 0) {
+        $stmt = $this->db->prepare("SELECT id FROM " . $this->table . " WHERE email = ? AND id <> ?");
+        $stmt->execute([$email, $except_id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
     }
 
     // Update last login
     public function updateLastLogin($id) {
-        try {
-            $query = "UPDATE " . $this->table . " SET last_login = NOW() WHERE id = ?";
-            $stmt = $this->db->prepare($query);
-            return $stmt->execute([$id]);
-        } catch (PDOException $e) {
-            error_log("Update last login error: " . $e->getMessage());
-            return false;
-        }
+        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET last_login = NOW() WHERE id = ?");
+        return $stmt->execute([$id]);
     }
 
-    // Get all users (admin only)
-    public function getAll($limit = 100, $offset = 0) {
-        try {
-            $query = "SELECT u.id, u.first_name, u.last_name, u.email, u.phone, 
-                            u.address, u.date_of_birth, u.is_active, u.email_verified, 
-                            u.created_at, u.last_login, r.name as role_name
-                     FROM " . $this->table . " u 
-                     LEFT JOIN roles r ON u.role_id = r.id 
-                     ORDER BY u.created_at DESC 
-                     LIMIT ? OFFSET ?";
-            
-            $stmt = $this->db->prepare($query);
-            $stmt->execute([$limit, $offset]);
-            
-            return $stmt->fetchAll(PDO::FETCH_ASSOC);
-        } catch (PDOException $e) {
-            error_log("Get all users error: " . $e->getMessage());
-            return false;
+    // One page of active users, newest first, with the number of matches: ['users', 'total']
+    public function getPage($page, $per_page, $search = '') {
+        $where = "WHERE u.is_active = 1";
+        $params = [];
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $where .= " AND (CONCAT(u.first_name, ' ', u.last_name) LIKE ? OR u.name LIKE ? OR u.email LIKE ?)";
+            $params = [$like, $like, $like];
         }
+
+        $stmt = $this->db->prepare("SELECT COUNT(*) FROM " . $this->table . " u $where");
+        $stmt->execute($params);
+        $total = (int)$stmt->fetchColumn();
+
+        $stmt = $this->db->prepare("SELECT u.*, r.name as role_name
+                 FROM " . $this->table . " u
+                 LEFT JOIN roles r ON u.role_id = r.id
+                 $where
+                 ORDER BY u.created_at DESC, u.id DESC
+                 LIMIT ? OFFSET ?");
+        $position = 1;
+        foreach ($params as $param) {
+            $stmt->bindValue($position++, $param);
+        }
+        $stmt->bindValue($position++, $per_page, PDO::PARAM_INT);
+        $stmt->bindValue($position, ($page - 1) * $per_page, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return ['users' => $stmt->fetchAll(PDO::FETCH_ASSOC), 'total' => $total];
     }
 
-    // Update user
+    // Update user. The caller decides which fields may be changed: see UserInput::read().
     public function update($id, $data) {
-        try {
-            $fields = [];
-            $values = [];
-            
-            $allowed_fields = ['first_name', 'last_name', 'phone', 'address', 'date_of_birth', 'role_id', 'is_active', 'email_verified'];
-            
-            foreach ($allowed_fields as $field) {
-                if (isset($data[$field])) {
-                    $fields[] = $field . " = ?";
-                    $values[] = $data[$field];
-                }
+        $fields = [];
+        $values = [];
+        $allowed_fields = ['first_name', 'last_name', 'email', 'phone', 'address', 'date_of_birth', 'role_id'];
+
+        foreach ($allowed_fields as $field) {
+            if (array_key_exists($field, $data)) {
+                $fields[] = $field . " = ?";
+                $values[] = $data[$field];
             }
-            
-            if (empty($fields)) {
-                return false;
-            }
-            
-            $values[] = $id;
-            $query = "UPDATE " . $this->table . " SET " . implode(', ', $fields) . " WHERE id = ?";
-            
-            $stmt = $this->db->prepare($query);
-            return $stmt->execute($values);
-        } catch (PDOException $e) {
-            error_log("Update user error: " . $e->getMessage());
+        }
+        if (empty($fields)) {
             return false;
         }
+        // Keep the older columns in step. MySQL applies these after the new names are set.
+        if (isset($data['first_name']) || isset($data['last_name'])) {
+            $fields[] = "name = LEFT(TRIM(CONCAT(first_name, ' ', last_name)), 100)";
+        }
+        if (array_key_exists('date_of_birth', $data)) {
+            $fields[] = "dob = date_of_birth";
+        }
+
+        $values[] = $id;
+        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET " . implode(', ', $fields) . " WHERE id = ?");
+        return $stmt->execute($values);
     }
 
     // Delete user (soft delete by setting is_active to 0)
     public function delete($id) {
-        try {
-            $query = "UPDATE " . $this->table . " SET is_active = 0 WHERE id = ?";
-            $stmt = $this->db->prepare($query);
-            return $stmt->execute([$id]);
-        } catch (PDOException $e) {
-            error_log("Delete user error: " . $e->getMessage());
-            return false;
-        }
+        $stmt = $this->db->prepare("UPDATE " . $this->table . " SET is_active = 0 WHERE id = ?");
+        return $stmt->execute([$id]);
     }
 
-    // Get user count
-    public function getCount() {
-        try {
-            $query = "SELECT COUNT(*) as count FROM " . $this->table . " WHERE is_active = 1";
-            $stmt = $this->db->prepare($query);
-            $stmt->execute();
-            
-            $result = $stmt->fetch(PDO::FETCH_ASSOC);
-            return $result['count'];
-        } catch (PDOException $e) {
-            error_log("Get user count error: " . $e->getMessage());
-            return 0;
-        }
+    public function roleExists($role_id) {
+        $stmt = $this->db->prepare("SELECT id FROM roles WHERE id = ?");
+        $stmt->execute([$role_id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
     }
 }

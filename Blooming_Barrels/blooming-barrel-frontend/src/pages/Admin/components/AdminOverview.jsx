@@ -1,206 +1,85 @@
-import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  FaUsers,
-  FaBoxes,
-  FaShoppingCart,
-  FaHeart,
-  FaChartLine,
-  FaServer,
-  FaPlus,
-  FaCog
-} from 'react-icons/fa';
-import { toast } from 'react-toastify';
+import { getAdminStats, getRecentActivity } from '../../../utils/api';
+import { formatPrice } from '../../../utils/format';
+import { formatCount, formatMoment } from '../../../utils/labels';
+import useRequest from '../../../hooks/useRequest';
 import AdminCard from './AdminCard';
-import StatCard from './StatCard';
-import LoadingSpinner from './LoadingSpinner';
-import { getAdminStats } from '../../../utils/api';
+import AdminNotice from './AdminNotice';
+import AdminPage from './AdminPage';
+import RequestState from './RequestState';
+import WaitingList from './WaitingList';
+import './AdminOverview.css';
 
+const TOTALS = [
+  { key: 'totalRevenue', title: 'Sales', note: 'Cancelled and refunded orders are left out', format: formatPrice, to: '/admin/reports' },
+  { key: 'totalOrders', growth: 'orderGrowth', title: 'Orders', to: '/admin/orders' },
+  { key: 'totalProducts', growth: 'productGrowth', title: 'Products on sale', to: '/admin/products' },
+  { key: 'totalUsers', growth: 'userGrowth', title: 'Users', to: '/admin/users' },
+  { key: 'totalArticles', title: 'Published guides', to: '/admin/guides' },
+  { key: 'totalWishlistItems', growth: 'wishlistGrowth', title: 'Wishlist items' },
+];
 
-const AdminOverview = () => {
-  const [stats, setStats] = useState({
-    systemStatus: 'online',
-    serverUptime: '99.9%'
-  });
-  const [loading, setLoading] = useState(true);
-  const [recentActivity, setRecentActivity] = useState([]);
-
-  // Fetch real data from backend
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        
-        // Fetch admin statistics
-        const statsResult = await getAdminStats();
-        if (statsResult.success) {
-          setStats(prevStats => ({
-            ...prevStats,
-            ...statsResult.data
-          }));
-        } else {
-          console.error('Failed to fetch stats:', statsResult.error);
-          toast.error('Failed to load statistics');
-        }
-
-        // Fetch recent activity
-        const activityResult = await getRecentActivity();
-        if (activityResult.success) {
-          setRecentActivity(activityResult.data);
-        } else {
-          console.error('Failed to fetch activity:', activityResult.error);
-          // Keep default activity if API fails
-          setRecentActivity([
-            {
-              timestamp: new Date().toISOString(),
-              description: 'System started successfully',
-              type: 'system'
-            }
-          ]);
-        }
-
-      } catch (error) {
-        console.error('Error fetching admin data:', error);
-        toast.error('Failed to load dashboard data');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const quickActions = [
-    {
-      title: 'Add New Product',
-      description: 'Create a new product listing',
-      icon: FaPlus,
-      link: '/admin/products?action=add',
-      color: '#4CAF50'
-    },
-    {
-      title: 'Manage Users',
-      description: 'View and manage user accounts',
-      icon: FaUsers,
-      link: '/admin/users',
-      color: '#2196F3'
-    },
-    {
-      title: 'System Settings',
-      description: 'Configure system preferences',
-      icon: FaCog,
-      link: '/admin/settings',
-      color: '#FF9800'
-    },
-    {
-      title: 'View Analytics',
-      description: 'Check detailed analytics',
-      icon: FaChartLine,
-      link: '/admin/analytics',
-      color: '#9C27B0'
-    }
-  ];
-
-  if (loading) {
-    return <LoadingSpinner message="Loading dashboard..." />;
-  }
-
-  return (
-    <div className="admin-overview">
-      <div className="welcome-section">
-        <h1>Welcome to Admin Dashboard</h1>
-        <p>Manage your Blooming Barrels e-commerce platform</p>
-      </div>
-
-      {/* Key Statistics */}
-      <div className="stats-grid">
-        <StatCard
-          title="Total Users"
-          value={stats.totalUsers.toLocaleString()}
-          icon={FaUsers}
-          color="#2196F3"
-          change={stats.userGrowth ? `${stats.userGrowth > 0 ? '+' : ''}${stats.userGrowth}% from last month` : "+12% from last month"}
-        />
-        <StatCard
-          title="Total Products"
-          value={stats.totalProducts.toLocaleString()}
-          icon={FaBoxes}
-          color="#4CAF50"
-          change={stats.productGrowth !== undefined ? `${stats.productGrowth > 0 ? '+' : ''}${stats.productGrowth}% from last month` : "+5% from last month"}
-        />
-        <StatCard
-          title="Total Orders"
-          value={stats.totalOrders.toLocaleString()}
-          icon={FaShoppingCart}
-          color="#FF9800"
-          change="+18% from last month"
-        />
-        <StatCard
-          title="Wishlist Items"
-          value={stats.totalWishlistItems.toLocaleString()}
-          icon={FaHeart}
-          color="#E91E63"
-          change="+25% from last month"
-        />
-      </div>
-
-      {/* System Status */}
-      <AdminCard title="System Status">
-        <div className="system-status">
-          <div className="status-item">
-            <div className="status-indicator online"></div>
-            <div className="status-info">
-              <h4>Server Status</h4>
-              <p>Online and running smoothly</p>
-            </div>
-          </div>
-          <div className="status-item">
-            <div className="status-metric">
-              <FaServer />
-              <span>Uptime: {stats.serverUptime}</span>
-            </div>
-          </div>
-        </div>
-      </AdminCard>
-
-      {/* Quick Actions */}
-      <AdminCard title="Quick Actions">
-        <div className="quick-actions-grid">
-          {quickActions.map((action, index) => (
-            <Link key={index} to={action.link} className="quick-action-card">
-              <div className="action-icon" style={{ color: action.color }}>
-                <action.icon />
-              </div>
-              <div className="action-content">
-                <h4>{action.title}</h4>
-                <p>{action.description}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </AdminCard>
-
-      {/* Recent Activity */}
-      <AdminCard title="Recent Activity">
-        {recentActivity.length > 0 ? (
-          <div className="activity-list">
-            {recentActivity.slice(0, 5).map((activity, index) => (
-              <div key={index} className="activity-item">
-                <div className="activity-time">
-                  {new Date(activity.timestamp).toLocaleString()}
-                </div>
-                <div className="activity-description">
-                  {activity.description}
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="no-activity">No recent activity to display</p>
-        )}
-      </AdminCard>
-    </div>
-  );
+const describeGrowth = (value) => {
+  if (value === undefined || value === null || Number.isNaN(Number(value))) return '';
+  if (Number(value) === 0) return 'No change in 30 days';
+  return `${Number(value) > 0 ? 'Up' : 'Down'} ${Math.abs(Number(value))}% in 30 days`;
 };
 
-export default AdminOverview;
+// The totals matter most, so the page still opens when only the activity list fails.
+const loadOverview = async () => {
+  const [stats, activity] = await Promise.all([getAdminStats(), getRecentActivity()]);
+  if (!stats.success) return stats;
+  return {
+    success: true,
+    stats: stats.data || {},
+    activity: activity.success && Array.isArray(activity.data) ? activity.data : [],
+    activityError: activity.success ? null : activity.error,
+  };
+};
+
+export default function AdminOverview() {
+  const overview = useRequest(loadOverview);
+
+  return (
+    <AdminPage title="Overview">
+      <RequestState request={overview} loading="Loading the overview" failed="The overview could not load">
+        {({ stats, activity, activityError }) => (
+          <>
+            <WaitingList waiting={stats.waiting || {}} />
+            <div className="admin-overview">
+              <AdminCard title="The shop so far">
+                <table className="admin-totals">
+                  <caption className="visually-hidden">Site totals</caption>
+                  <tbody>
+                    {TOTALS.map(({ key, growth, title, to, note = describeGrowth(stats[growth]), format = formatCount }) => (
+                      <tr key={key}>
+                        <th scope="row">
+                          {to ? <Link to={to}>{title}</Link> : title}
+                          {note && <span className="admin-totals-note">{note}</span>}
+                        </th>
+                        <td className="admin-totals-count">{stats[key] === undefined ? 'Not sent' : format(stats[key])}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </AdminCard>
+
+              <AdminCard title="Recent activity">
+                {activityError && <AdminNotice tone="error">Recent activity could not load. {activityError}</AdminNotice>}
+                {!activityError && activity.length === 0 && <p className="admin-table-empty">Nothing has happened yet. New sign-ups and orders will show here.</p>}
+                <ol className="admin-activity">
+                  {activity.slice(0, 8).map((event, index) => (
+                    <li key={index}>
+                      <time dateTime={event.timestamp}>{formatMoment(event.timestamp)}</time>
+                      <span>{event.description}</span>
+                    </li>
+                  ))}
+                </ol>
+              </AdminCard>
+            </div>
+          </>
+        )}
+      </RequestState>
+    </AdminPage>
+  );
+}

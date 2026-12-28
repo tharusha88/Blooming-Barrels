@@ -1,331 +1,79 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-toastify';
-import { createRole, getRoles } from '../../../utils/api';
-import './RoleManagement.css';
+import useRequest from '../../../hooks/useRequest';
+import { deleteRole, getPermissions, getRoles } from '../../../utils/api';
+import { countOf, formatCount, toLabel } from '../../../utils/labels';
+import AddUserForm from './AddUserForm';
+import AdminPage from './AdminPage';
+import AdminTable from './AdminTable';
+import ConfirmDialog from './ConfirmDialog';
+import RequestState from './RequestState';
+import RoleForm from './RoleForm';
 
-const RoleManagement = () => {
-  const [groupedPermissions, setGroupedPermissions] = useState({});
-  const [roles, setRoles] = useState([]);
-  const [loading, setLoading] = useState(true);
+// The site checks for these names when it decides who may open a page.
+const BUILT_IN = new Set(['admin', 'administrator', 'registered_customer', 'garden_expert', 'gardening_team_member', 'gardening_team_manager']);
 
-  // Role form state
-  const [roleFormData, setRoleFormData] = useState({
-    name: '',
-    description: ''
-  });
-  const [selectedPermissions, setSelectedPermissions] = useState([]);
+const COLUMNS = [
+  { key: 'name', title: 'Role', render: (role) => toLabel(role.name) },
+  { key: 'description', title: 'What it is for', render: (role) => role.description || 'No description' },
+  { key: 'permission_count', title: 'Permissions', numeric: true, render: (role) => formatCount(role.permission_count) },
+  { key: 'user_count', title: 'Users', numeric: true, render: (role) => formatCount(role.user_count) },
+];
 
-  // User form state (camelCase keys)
-  const [userFormData, setUserFormData] = useState({
-    email: '',
-    password: '',
-    firstName: '',
-    lastName: '',
-    phone: '',
-    address: '',
-    dateOfBirth: '',
-    roleId: '' // existing role dropdown
-  });
+export default function RoleManagement() {
+  const roles = useRequest(getRoles);
+  const grouped = useRequest(getPermissions).data?.data?.grouped || {};
+  const [dialog, setDialog] = useState(null); // { kind: 'add' | 'edit' | 'delete' | 'user', role }
+  const close = () => setDialog(null);
 
-  // Load permissions + existing roles
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      const [permRes, roleRes] = await Promise.all([getPermissions(), getRoles()]);
-
-      if (permRes.success) {
-        setGroupedPermissions(permRes.data.grouped);
-      } else {
-        toast.error('Failed to load permissions');
-      }
-
-      if (roleRes.success) {
-        setRoles(roleRes.data);
-      } else {
-        toast.error('Failed to load roles');
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error('Error loading data');
-    } finally {
-      setLoading(false);
-    }
+  const removeRole = async () => {
+    const result = await deleteRole(dialog.role.id);
+    if (!result.success) return result;
+    toast.success(`${toLabel(dialog.role.name)} deleted`);
+    close();
+    roles.reload();
+    return result;
   };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  // Permission toggle
-  const handlePermissionToggle = (permissionId) => {
-    setSelectedPermissions((prev) =>
-      prev.includes(permissionId)
-        ? prev.filter((id) => id !== permissionId)
-        : [...prev, permissionId]
-    );
-  };
-
-  // Submit handler
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (!userFormData.email.trim() || !userFormData.password.trim()) {
-      toast.error('User email and password are required');
-      return;
-    }
-
-    let roleId = userFormData.roleId;
-
-    try {
-      // If creating new role
-      if (!roleId && roleFormData.name.trim()) {
-        if (!roleFormData.name.trim()) {
-          toast.error('Role name is required when creating a new role');
-          return;
-        }
-
-        const rolePayload = {
-          ...roleFormData,
-          permissions: selectedPermissions
-        };
-
-        const roleRes = await createRole(rolePayload);
-
-        if (!roleRes.success) {
-          toast.error(roleRes.error || 'Failed to create role');
-          return;
-        }
-
-        roleId = roleRes.data.id; // assume backend returns created role id
-        toast.success('Role created successfully');
-      }
-
-      // Now create user with assigned roleId
-      const userPayload = {
-  ...userFormData,
-  role_id: parseInt(roleId, 10)
-};
-
-  // const userRes = await createUser(userPayload); // Removed: createUser not implemented
-
-      if (userRes.success) {
-        toast.success('User created successfully');
-        setRoleFormData({ name: '', description: '' });
-        setSelectedPermissions([]);
-        setUserFormData({
-          email: '',
-          password: '',
-          firstName: '',
-          lastName: '',
-          phone: '',
-          address: '',
-          dateOfBirth: '',
-          roleId: ''
-        });
-      } else {
-        toast.error(userRes.error || 'Failed to create user');
-      }
-    } catch (error) {
-      console.error(error);
-      toast.error('Error creating user/role');
-    }
-  };
-
-  if (loading) {
-    return <div className="loading">Loading data...</div>;
-  }
 
   return (
-    <div className="role-form-container">
-      <h2>Create Role & User</h2>
-      <form className="role-form" onSubmit={handleSubmit}>
+    <AdminPage
+      title="Roles" intro="Only admins can open this dashboard, and they can do everything in it."
+      actions={(
+        <>
+          <button type="button" className="bb-btn bb-btn--quiet" disabled={roles.loading} onClick={() => setDialog({ kind: 'user' })}>Add user</button>
+          <button type="button" className="bb-btn" onClick={() => setDialog({ kind: 'add' })}>Add role</button>
+        </>
+      )}
+    >
+      <RequestState request={roles} loading="Loading roles" failed="Roles could not load">
+        {({ data }) => (
+          <AdminTable
+            caption="Roles" columns={COLUMNS} rows={data || []} busy={roles.loading} empty="There are no roles yet. Add the first one."
+            actions={(role) => (
+              <>
+                <button type="button" className="admin-act" aria-label={`Edit ${toLabel(role.name)}`} onClick={() => setDialog({ kind: 'edit', role })}>Edit</button>
+                {!BUILT_IN.has(role.name) && (
+                  <button type="button" className="admin-act admin-act--danger" aria-label={`Delete ${toLabel(role.name)}`} onClick={() => setDialog({ kind: 'delete', role })}>Delete</button>
+                )}
+              </>
+            )}
+          />
+        )}
+      </RequestState>
 
-        {/* Role Section */}
-        <div className="section">
-          <h3>Create New Role (optional)</h3>
-          <p className="section-note">Fill this if you want to create a new role with permissions.</p>
-
-          <div className="form-group">
-            <label htmlFor="role-name">Role Name</label>
-            <input
-              id="role-name"
-              type="text"
-              value={roleFormData.name}
-              onChange={(e) =>
-                setRoleFormData({ ...roleFormData, name: e.target.value })
-              }
-              placeholder="Enter role name"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="role-description">Description</label>
-            <textarea
-              id="role-description"
-              value={roleFormData.description}
-              onChange={(e) =>
-                setRoleFormData({ ...roleFormData, description: e.target.value })
-              }
-              placeholder="Enter role description"
-              rows="2"
-            />
-          </div>
-
-          {roleFormData.name && (
-            <div className="permissions-section">
-              <h4>Select Permissions</h4>
-              {Object.entries(groupedPermissions).map(([category, perms]) => (
-                <div key={category} className="permission-category">
-                  <h5>{category.replace('_', ' ').toUpperCase()}</h5>
-                  <div className="permission-list">
-                    {perms.map((permission) => (
-                      <label
-                        key={permission.id}
-                        htmlFor={`perm-${permission.id}`}
-                        className="permission-item"
-                      >
-                        <input
-                          id={`perm-${permission.id}`}
-                          type="checkbox"
-                          checked={selectedPermissions.includes(permission.id)}
-                          onChange={() => handlePermissionToggle(permission.id)}
-                        />
-                        <div className="permission-info">
-                          <span className="permission-name">
-                            {permission.name.replace('_', ' ')}
-                          </span>
-                          <span className="permission-description">
-                            {permission.description}
-                          </span>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* User Section */}
-        <div className="section">
-          <h3>Create New User</h3>
-          <p className="section-note">Assign user to a new or existing role.</p>
-
-          <div className="form-group">
-            <label htmlFor="email">Email *</label>
-            <input
-              id="email"
-              type="email"
-              value={userFormData.email}
-              onChange={(e) =>
-                setUserFormData({ ...userFormData, email: e.target.value })
-              }
-              required
-              placeholder="Enter user email"
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="password">Password *</label>
-            <input
-              id="password"
-              type="password"
-              value={userFormData.password}
-              onChange={(e) =>
-                setUserFormData({ ...userFormData, password: e.target.value })
-              }
-              required
-              placeholder="Enter password"
-            />
-          </div>
-
-          <div className="form-grid">
-            <div className="form-group">
-              <label>First Name</label>
-              <input
-                type="text"
-                value={userFormData.firstName}
-                onChange={(e) =>
-                  setUserFormData({ ...userFormData, firstName: e.target.value })
-                }
-              />
-            </div>
-
-            <div className="form-group">
-              <label>Last Name</label>
-              <input
-                type="text"
-                value={userFormData.lastName}
-                onChange={(e) =>
-                  setUserFormData({ ...userFormData, lastName: e.target.value })
-                }
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label>Phone</label>
-            <input
-              type="text"
-              value={userFormData.phone}
-              onChange={(e) =>
-                setUserFormData({ ...userFormData, phone: e.target.value })
-              }
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Address</label>
-            <input
-              type="text"
-              value={userFormData.address}
-              onChange={(e) =>
-                setUserFormData({ ...userFormData, address: e.target.value })
-              }
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Date of Birth</label>
-            <input
-              type="date"
-              value={userFormData.dateOfBirth}
-              onChange={(e) =>
-                setUserFormData({
-                  ...userFormData,
-                  dateOfBirth: e.target.value
-                })
-              }
-            />
-          </div>
-
-          <div className="form-group">
-            <label>Assign Existing Role</label>
-            <select
-              value={userFormData.roleId}
-              onChange={(e) =>
-                setUserFormData({ ...userFormData, roleId: e.target.value })
-              }
-            >
-              <option value="">-- Select Role --</option>
-              {roles.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button type="submit" className="btn-primary">
-            Create User
-          </button>
-        </div>
-      </form>
-    </div>
+      {dialog?.kind === 'user' && <AddUserForm roles={roles.data?.data || []} onClose={close} onUserAdded={roles.reload} />}
+      {(dialog?.kind === 'add' || dialog?.kind === 'edit') && (
+        <RoleForm role={dialog.role} locked={BUILT_IN.has(dialog.role?.name)} grouped={grouped} onClose={close} onSaved={roles.reload} />
+      )}
+      {dialog?.kind === 'delete' && (
+        <ConfirmDialog
+          title={`Delete ${toLabel(dialog.role.name)}?`}
+          text={Number(dialog.role.user_count) > 0
+            ? `${countOf(dialog.role.user_count, 'user')} still ${Number(dialog.role.user_count) === 1 ? 'has' : 'have'} this role. Give them another role first.`
+            : 'No one has this role, so no one loses access.'}
+          confirmLabel="Delete role" busyLabel="Deleting role" blocked={Number(dialog.role.user_count) > 0} onConfirm={removeRole} onClose={close}
+        />
+      )}
+    </AdminPage>
   );
-};
-
-export default RoleManagement;
+}

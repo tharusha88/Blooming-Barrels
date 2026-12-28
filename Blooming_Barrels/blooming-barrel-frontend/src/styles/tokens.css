@@ -1,0 +1,51 @@
+/* Colours are sampled from the shop's own plant photos: cactus green, moon-cactus yellow, mammillaria pink. */
+:root {
+  --leaf-950: #0a1c12;
+  --leaf-900: #10291b;
+  --leaf-700: #1d5133;
+  --leaf-500: #3b7f4c;
+  --sage-300: #b7cabd;
+  --mist-100: #edf1ee;
+  --marigold: #ffc21a;
+  --marigold-bright: #ffd65e;
+  --bloom: #bf1659;
+  --bloom-soft: #fce7ef;
+  --danger: #a8321f;
+  --danger-soft: #fbe6e1;
+  --white: #ffffff;
+  --focus: var(--bloom);
+
+  --font: 'Sofia Sans', 'Segoe UI', sans-serif;
+  --font-tall: 'Sofia Sans Extra Condensed', 'Arial Narrow', 'Sofia Sans', sans-serif;
+  --text-sm: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.25rem;
+  --title-sm: 2.25rem;
+  --title-md: clamp(2.75rem, 5vw, 4.25rem);
+  --title-lg: clamp(3.75rem, 9.5vw, 8.5rem);
+
+  --gutter: clamp(1.1rem, 4.5vw, 4.5rem);
+  --page: 84rem;
+  --edge: max(var(--gutter), calc((100vw - var(--page)) / 2));
+  --measure: 34rem;
+  --section: clamp(4rem, 8vw, 7rem);
+  --nav-height: 4.5rem;
+  --radius: 8px;
+  --radius-round: 99px;
+  --radius-panel: 12px;
+  --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+  /* Older names, still used by the dashboards. */
+  --lavender: var(--bloom);
+  --lavender-soft: var(--bloom-soft);
+  --bg: var(--white);
+  --text: var(--leaf-900);
+  --muted: #4b6054;
+  --primary: var(--leaf-700);
+  --primary-600: var(--leaf-500);
+  --primary-700: var(--leaf-900);
+  --primary-soft: var(--mist-100);
+  --border: #d3ddd6;
+  --card: var(--white);
+  --shadow: none;
+}

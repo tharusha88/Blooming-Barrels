@@ -7,30 +7,17 @@ class DesignUpload {
         $this->db = $db;
     }
 
-    public function saveUpload(int $userId = null, string $imagePath, string $notes = null): int {
-        $stmt = $this->db->prepare("INSERT INTO image_uploads (user_id, image_path, notes, created_at) VALUES (:user_id, :image_path, :notes, NOW())");
-        if ($userId === null) {
-            $stmt->bindValue(':user_id', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
-        }
-        $stmt->bindValue(':image_path', $imagePath, PDO::PARAM_STR);
-        if ($notes === null || $notes === '') {
-            $stmt->bindValue(':notes', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':notes', $notes, PDO::PARAM_STR);
-        }
-        $stmt->execute();
-        return intval($this->db->lastInsertId());
+    // $userId is null when a visitor uploads without signing in
+    public function saveUpload(?int $userId, string $imagePath, ?string $notes): int {
+        $stmt = $this->db->prepare("INSERT INTO image_uploads (user_id, image_path, notes) VALUES (?, ?, ?)");
+        $stmt->execute([$userId, $imagePath, $notes === '' ? null : $notes]);
+        return (int)$this->db->lastInsertId();
     }
 
     public function getById(int $id): ?array {
-        $stmt = $this->db->prepare("SELECT * FROM image_uploads WHERE id = :id");
-        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
-        $stmt->execute();
+        $stmt = $this->db->prepare("SELECT * FROM image_uploads WHERE id = ?");
+        $stmt->execute([$id]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
     }
 }
-
-

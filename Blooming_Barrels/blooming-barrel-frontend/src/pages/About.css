@@ -1,0 +1,5 @@
+.about-lead { padding-block: var(--section); font-family: var(--font-tall); font-size: var(--title-md); font-weight: 700; line-height: 1.02; text-wrap: balance; }
+.about-close { padding-block: var(--section); }
+.about-close h2 { font-size: var(--title-md); }
+.about-close p { max-width: var(--measure); margin-block: 1rem 2rem; font-size: var(--text-lg); color: var(--muted); }
+.about-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }

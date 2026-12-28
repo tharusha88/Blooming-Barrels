@@ -1,0 +1,11 @@
+.stage { --focus: var(--marigold); position: relative; overflow: hidden; color: var(--white); background: var(--leaf-900); isolation: isolate; }
+.stage-light { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
+.stage-light img {
+  position: absolute; inset: -15%; width: 130%; height: 130%; max-width: none; object-fit: cover; object-position: 50% 22%;
+  filter: blur(60px) saturate(1.5); animation: stage-fade 0.9s ease both;
+}
+.stage-light::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(to bottom, rgb(10 28 18 / 0.72), rgb(10 28 18 / 0.5) 45%, rgb(10 28 18 / 0.8)), linear-gradient(90deg, rgb(10 28 18 / 0.6), transparent 60%);
+}
+@keyframes stage-fade { from { opacity: 0; } }

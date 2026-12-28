@@ -57,7 +57,7 @@ const fallbackProducts = [
 const ProductGrid = ({ onAddToCart }) => {
   const [products, setProducts] = useState(fallbackProducts);
   const [loading, setLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [, setUsingFallback] = useState(false);
 
   useEffect(() => {
     const fetchProducts = async () => {

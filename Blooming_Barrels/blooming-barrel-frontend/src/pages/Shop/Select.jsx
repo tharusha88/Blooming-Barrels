@@ -15,10 +15,10 @@ export function Select({ value, onValueChange, children, className = "", default
 }
 
 // These subcomponents are for API compatibility only and do not render extra DOM.
-export function SelectTrigger({ children, className = "", ...props }) {
+export function SelectTrigger({ children }) {
   return <>{children}</>;
 }
-export function SelectValue({ placeholder, ...props }) {
+export function SelectValue({ placeholder }) {
   return <option disabled value="">{placeholder}</option>;
 }
 export function SelectContent({ children }) {

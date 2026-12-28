@@ -1,20 +1,18 @@
 <?php
-require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../models/Task.php';
 
 class TaskController {
-    private $db;
-    public function __construct($db) { $this->db = $db; }
+    private $tasks;
+    public function __construct($db) { $this->tasks = new Task($db); }
 
     public function listTasks($service_request_id) {
-        $stmt = $this->db->prepare("SELECT * FROM tasks WHERE service_request_id = ?");
-        $stmt->execute([$service_request_id]);
-        $tasks = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        echo json_encode(['success' => true, 'data' => $tasks]);
+        Response::json(['success' => true, 'data' => $this->tasks->getAll($service_request_id)]);
     }
 
     public function approveTask($task_id) {
-        $stmt = $this->db->prepare("UPDATE tasks SET status = 'approved' WHERE id = ?");
-        $stmt->execute([$task_id]);
-        echo json_encode(['success' => true]);
+        if ($task_id === null || !$this->tasks->approve($task_id)) {
+            Response::error('We could not find that task.', 404);
+        }
+        Response::json(['success' => true]);
     }
 }

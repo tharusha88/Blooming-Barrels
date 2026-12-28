@@ -1,19 +1,16 @@
-import React from 'react';
+import { useId } from 'react';
 import './AdminCard.css';
 
-const AdminCard = ({ title, children, className = '', ...props }) => {
+/** A titled section of a working page. */
+export default function AdminCard({ title, actions, children }) {
+  const titleId = useId();
   return (
-    <div className={`admin-card ${className}`} {...props}>
-      {title && (
-        <div className="admin-card-header">
-          <h3 className="admin-card-title">{title}</h3>
-        </div>
-      )}
-      <div className="admin-card-content">
-        {children}
+    <section className="admin-section" aria-labelledby={titleId}>
+      <div className="admin-section-head">
+        <h2 id={titleId} className="admin-section-title">{title}</h2>
+        {actions}
       </div>
-    </div>
+      {children}
+    </section>
   );
-};
-
-export default AdminCard;
+}

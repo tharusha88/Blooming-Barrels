@@ -1,0 +1,34 @@
+/* Requests on the left, the open one beside them. */
+.garden-board { display: grid; align-items: start; gap: 2rem clamp(1.5rem, 3vw, 3rem); grid-template-columns: 17rem minmax(0, 1fr); }
+.garden-heading { font-size: var(--text-lg); overflow-wrap: anywhere; }
+
+.garden-request {
+  display: grid; justify-items: start; gap: 0.2rem; width: 100%; padding: 0.75rem;
+  border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+  font-weight: 400; text-align: left; color: var(--leaf-900); background: none;
+}
+.garden-request:hover { background: var(--mist-100); }
+.garden-request[aria-current] { border-radius: var(--radius); background: var(--bloom-soft); }
+.garden-request:focus-visible { outline-offset: -3px; }
+.garden-request-title { font-size: var(--text-md); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.garden-request-date { color: var(--muted); }
+
+.garden-detail { display: grid; gap: 2.25rem; }
+.garden-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.9rem 1.25rem; margin-block: 1rem; }
+.garden-facts dt { color: var(--muted); }
+.garden-facts dd { font-weight: 700; overflow-wrap: anywhere; }
+.garden-description { max-width: 44rem; margin-bottom: 1.25rem; white-space: pre-line; overflow-wrap: anywhere; }
+.bb-btn.garden-cancel { color: var(--danger); }
+
+.garden-choices { display: grid; gap: 0.35rem; border: 0; }
+.garden-choices legend { margin-bottom: 0.35rem; font-weight: 700; }
+.garden-choice { display: flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; padding: 0.35rem 0.75rem; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+.garden-choice:has(input:checked) { border-color: var(--bloom); background: var(--bloom-soft); }
+.garden-choice:has(input:disabled) { color: var(--muted); background: var(--mist-100); cursor: not-allowed; }
+.garden-choice input { width: 1.15rem; height: 1.15rem; accent-color: var(--bloom); }
+.garden-choice-note { margin-left: auto; }
+
+@media (max-width: 60rem) {
+  .garden-board { grid-template-columns: minmax(0, 1fr); }
+  .garden-requests { max-height: 19rem; overflow-y: auto; border-block: 1px solid var(--border); }
+}

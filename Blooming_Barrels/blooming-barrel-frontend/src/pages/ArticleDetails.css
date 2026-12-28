@@ -1,53 +1,13 @@
-.article-details-page {
-  max-width: 900px;
-  margin: 2rem auto;
-  background: #fff;
-  border-radius: 18px;
-  box-shadow: 0 4px 24px rgba(0,0,0,0.07);
-  padding: 2.5rem 2rem 3rem 2rem;
-  font-family: 'Inter', sans-serif;
-}
-.article-details img {
-  max-width: 100%;
-  border-radius: 12px;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
-}
-.article-details h1 {
-  font-size: 2.5rem;
-  font-weight: 800;
-  margin-bottom: 0.5rem;
-  color: #14532d;
-}
-.article-details .meta {
-  color: #64748b;
-  font-size: 1rem;
-  margin-bottom: 1.5rem;
-}
-.article-details .excerpt {
-  font-size: 1.2rem;
-  font-weight: 500;
-  color: #374151;
-  margin-bottom: 1.5rem;
-}
-.article-details .content {
-  font-size: 1.1rem;
-  color: #22223b;
-  line-height: 1.7;
-  margin-bottom: 2rem;
-}
-.article-details-page button {
-  background: #e5e7eb;
-  color: #14532d;
-  border: none;
-  border-radius: 8px;
-  padding: 0.5rem 1.2rem;
-  font-size: 1rem;
-  font-weight: 500;
-  margin-bottom: 1.5rem;
-  cursor: pointer;
-  transition: background 0.2s;
-}
-.article-details-page button:hover {
-  background: #bbf7d0;
-}
+.read-head { max-width: 50rem; }
+.read-back { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.read-title { margin-top: 0.5rem; font-size: clamp(3rem, 6vw, 5.5rem); line-height: 0.9; overflow-wrap: anywhere; }
+.read-meta { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: 1rem; color: var(--muted); }
+.read-frame { aspect-ratio: 3 / 2; max-width: 54rem; margin-top: 2rem; overflow: hidden; background: var(--mist-100); }
+.read-body { max-width: 40rem; margin-top: 2.5rem; font-size: 1.1875rem; line-height: 1.65; overflow-wrap: anywhere; }
+.read-body > * + * { margin-top: 1.1em; }
+.read-body :is(h2, h3, h4) { margin-top: 1.8em; font-size: var(--title-sm); }
+.read-body :is(h3, h4) { font-size: 1.5rem; }
+.read-body :is(ul, ol) { padding-left: 1.25em; list-style: revert; }
+.read-body li + li { margin-top: 0.4em; }
+.read-body blockquote { padding-left: 1.25rem; border-left: 4px solid var(--lavender); }
+@media (max-width: 40rem) { .read-frame { margin-inline: calc(-1 * var(--gutter)); } }

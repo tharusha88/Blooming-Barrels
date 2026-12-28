@@ -1,0 +1,5 @@
+.admin-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem 1.25rem; align-items: start; }
+.admin-field--full { grid-column: 1 / -1; }
+.admin-hint { color: var(--muted); }
+.admin-form { display: grid; gap: 1.25rem; }
+.admin-form-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }

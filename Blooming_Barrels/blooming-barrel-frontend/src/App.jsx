@@ -1,142 +1,112 @@
-import React, { useState, useEffect } from 'react'
+import { lazy, Suspense } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import AuthProvider from './context/AuthProvider';
 import { CartProvider } from './context/CartContext';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom'
-import { ToastContainer } from 'react-toastify'
-import Home from './pages/Home'
-import AccountOverview from './pages/AccountOverview'
-import Shop from './pages/Shop'
-import ProductDetail from './pages/Shop/ProductDetail'
-import Learning from './pages/Learning'
-import Services from './pages/Services'
-import Login from './pages/Login'
-import Blog from './pages/Blog'
-import ArticleDetails from './pages/ArticleDetails'
-import Templates from './pages/Templates'
-import Design from './pages/Design'
-import Dashboard from './pages/Dashboard'
-import Cart from './pages/Cart'
-import AdminDashboard from './pages/Admin/AdminDashboard'
-import AdminOverview from './pages/Admin/components/AdminOverview'
-import UserManagement from './pages/Admin/components/UserManagement'
-import ProductManagement from './pages/Admin/components/ProductManagement'
-import Analytics from './pages/Admin/components/Analytics'
-import SystemSettings from './pages/Admin/components/SystemSettings'
-import DataManagement from './pages/Admin/components/DataManagement'
-import RoleManagement from './pages/Admin/components/RoleManagement'
-import GardenExpertDashboard from './pages/GardenExpertDashboard'
-import ArticleEditor from './pages/ArticleEditor'
-import TeamManagerDashboard from './pages/TeamManagerDashboard'
-import TeamMemberDashboard from './pages/TeamMemberDashboard'
-import { getStoredUser, getStoredToken, clearAuth } from './utils/jwt'
-import 'react-toastify/dist/ReactToastify.css'
-import './App.css'
-import ProtectedRoute from './routes/ProtectedRoute'
-import Wishlist from './pages/Wishlist'
-import OrderHistory from './pages/OrderHistory'
-import Checkout from './pages/Checkout'
-import OrderSuccess from './pages/OrderSuccess'
+import { WishlistProvider } from './context/WishlistContext';
+import CartDrawer from './components/CartDrawer';
+import ErrorBoundary from './components/ErrorBoundary';
+import Footer from './components/Navigation/Footer';
+import Navbar from './components/Navigation/Navbar';
+import ScrollToTop from './components/ScrollToTop';
+import StateMessage from './components/StateMessage';
+import Home from './pages/Home';
+import ProtectedRoute from './routes/ProtectedRoute';
+import './App.css';
 
-function App() {
-  const [user, setUser] = useState(null)
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
+// Each page loads its own code and styles when it is first opened.
+const Shop = lazy(() => import('./pages/Shop.jsx'));
+const ProductDetail = lazy(() => import('./pages/Shop/ProductDetail'));
+const Blog = lazy(() => import('./pages/Blog'));
+const ArticleDetails = lazy(() => import('./pages/ArticleDetails'));
+const Design = lazy(() => import('./pages/Design'));
+const About = lazy(() => import('./pages/About'));
+const Login = lazy(() => import('./pages/Login'));
+const NotFound = lazy(() => import('./pages/NotFound'));
+const Cart = lazy(() => import('./pages/Cart'));
+const Checkout = lazy(() => import('./pages/Checkout'));
+const OrderSuccess = lazy(() => import('./pages/OrderSuccess'));
+const OrderHistory = lazy(() => import('./pages/OrderHistory'));
+const Wishlist = lazy(() => import('./pages/Wishlist'));
+const AccountOverview = lazy(() => import('./pages/AccountOverview'));
+const AdminDashboard = lazy(() => import('./pages/Admin/AdminDashboard'));
+const AdminOverview = lazy(() => import('./pages/Admin/components/AdminOverview'));
+const UserManagement = lazy(() => import('./pages/Admin/components/UserManagement'));
+const ProductsPage = lazy(() => import('./pages/Admin/products/ProductsPage'));
+const OrdersPage = lazy(() => import('./pages/Admin/orders/OrdersPage'));
+const LayoutsPage = lazy(() => import('./pages/Admin/layouts/LayoutsPage'));
+const RequestsPage = lazy(() => import('./pages/Admin/garden/RequestsPage'));
+const TeamPage = lazy(() => import('./pages/Admin/garden/TeamPage'));
+const GuidesPage = lazy(() => import('./pages/Admin/guides/GuidesPage'));
+const GuideEditor = lazy(() => import('./pages/Admin/guides/GuideEditor'));
+const CommentsPage = lazy(() => import('./pages/Admin/comments/CommentsPage'));
+const ReportsPage = lazy(() => import('./pages/Admin/reports/ReportsPage'));
+const SystemSettings = lazy(() => import('./pages/Admin/components/SystemSettings'));
+const RoleManagement = lazy(() => import('./pages/Admin/components/RoleManagement'));
 
-  // On app load, check session-based login status from backend
-  useEffect(() => {
-    async function checkSession() {
-      try {
-        const res = await fetch('/api/user', {
-          method: 'GET',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.data) {
-            setUser(data.data);
-            setIsLoggedIn(true);
-            return;
-          }
-        }
-      } catch (e) {}
-      setUser(null);
-      setIsLoggedIn(false);
-    }
-    checkSession();
-  }, []);
+const only = (page, ...roles) => <ProtectedRoute roles={roles}>{page}</ProtectedRoute>;
 
-  const handleLogout = () => {
-    clearAuth()
-    setUser(null)
-    setIsLoggedIn(false)
-    window.location.href = '/login'
-  }
+/** The shop's own menu and footer. The admin dashboard has a menu of its own. */
+const ShopOnly = ({ children }) => (useLocation().pathname.startsWith('/admin') ? null : children);
 
+export default function App() {
   return (
-    <CartProvider>
-      <Router>
-        <div className="App">
-          <Routes>
-            {/* Main Routes */}
-            <Route path="/" element={<Home />} />
-            <Route path="/blog" element={<Blog />} />
-            <Route path="/blog/:id" element={<ArticleDetails />} />
-            <Route path="/templates" element={<Templates />} />
-            <Route path="/design" element={<Design />} />
-            <Route path="/account-overview" element={<AccountOverview />} />
-            
-            {/* Garden Expert Dashboard - role protected */}
-            <Route path="/garden-expert/dashboard" element={<ProtectedRoute roles={["garden_expert"]}><GardenExpertDashboard /></ProtectedRoute>} />
-            <Route path="/garden-expert/articles/new" element={<ProtectedRoute roles={["garden_expert"]}><ArticleEditor /></ProtectedRoute>} />
-            <Route path="/garden-expert/articles/:id/edit" element={<ProtectedRoute roles={["garden_expert"]}><ArticleEditor /></ProtectedRoute>} />
+    <BrowserRouter>
+      <AuthProvider>
+        <CartProvider>
+          <WishlistProvider>
+            <a className="app-skip" href="#content">Skip to content</a>
+            <ScrollToTop />
+            <ShopOnly><Navbar /></ShopOnly>
+            <main id="content" className="app-content" tabIndex={-1}>
+              <ErrorBoundary>
+                <Suspense fallback={<div className="bb-page bb-wrap"><StateMessage busy title="Loading" /></div>}>
+                  <Routes>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/shop" element={<Shop />} />
+                    <Route path="/shop/product/:id" element={<ProductDetail />} />
+                    <Route path="/blog" element={<Blog />} />
+                    <Route path="/blog/:id" element={<ArticleDetails />} />
+                    <Route path="/design" element={<Design />} />
+                    <Route path="/about" element={<About />} />
+                    <Route path="/login" element={<Login key="login" />} />
+                    <Route path="/signup" element={<Login key="signup" startWithSignUp />} />
 
-            {/* Team Manager Dashboard - role protected */}
-            <Route path="/team-manager/dashboard" element={<ProtectedRoute roles={["garden_expert","gardening_team_manager","manager","team_manager"]}><TeamManagerDashboard /></ProtectedRoute>} />
+                    <Route path="/cart" element={only(<Cart />)} />
+                    <Route path="/checkout" element={only(<Checkout />)} />
+                    <Route path="/order-success" element={only(<OrderSuccess />)} />
+                    <Route path="/order-history" element={only(<OrderHistory />)} />
+                    <Route path="/wishlist" element={only(<Wishlist />)} />
+                    <Route path="/account-overview" element={only(<AccountOverview />)} />
 
-            {/* Shop and Cart Routes */}
-            <Route path="/shop" element={<Shop />} />
-            <Route path="/shop/product/:id" element={<ProductDetail />} />
-            <Route path="/cart" element={<ProtectedRoute roles={["registered_customer"]}><Cart /></ProtectedRoute>} />
-            <Route path="/checkout" element={<ProtectedRoute><Checkout /></ProtectedRoute>} />
-            <Route path="/order-success" element={<ProtectedRoute><OrderSuccess /></ProtectedRoute>} />
-
-            {/* Customer Features */}
-            <Route path="/learning" element={<Learning />} />
-            <Route path="/services" element={<Services />} />
-            <Route path="/wishlist" element={<ProtectedRoute roles={["registered_customer"]}><Wishlist /></ProtectedRoute>} />
-            <Route path="/order-history" element={<ProtectedRoute roles={["registered_customer"]}><OrderHistory /></ProtectedRoute>} />
-
-            {/* Auth Routes */}
-            <Route path="/login" element={<Login setUser={setUser} setIsLoggedIn={setIsLoggedIn} />} />
-
-            {/* Admin Dashboard - role protected */}
-            <Route path="/admin/dashboard" element={<ProtectedRoute roles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
-            <Route path="/admin" element={<ProtectedRoute roles={["admin"]}><AdminDashboard /></ProtectedRoute>}>
-              <Route index element={<AdminOverview />} />
-              <Route path="users" element={<UserManagement />} />
-              <Route path="products" element={<ProductManagement />} />
-              <Route path="analytics" element={<Analytics />} />
-              <Route path="settings" element={<SystemSettings />} />
-              <Route path="data" element={<DataManagement />} />
-              <Route path="roles" element={<RoleManagement />} />
-            </Route>
-            <Route path="/team-member/dashboard" element={<TeamMemberDashboard />} />
-          </Routes>
-          
-          <ToastContainer
-            position="top-right"
-            autoClose={5000}
-            hideProgressBar={false}
-            newestOnTop={false}
-            closeOnClick
-            rtl={false}
-            pauseOnFocusLoss
-            draggable
-            pauseOnHover
-          />
-        </div>
-      </Router>
-    </CartProvider>
-  )
+                    <Route path="/admin/dashboard" element={only(<AdminDashboard />, 'admin')} />
+                    <Route path="/admin" element={only(<AdminDashboard />, 'admin')}>
+                      <Route index element={<AdminOverview />} />
+                      <Route path="orders" element={<OrdersPage />} />
+                      <Route path="products" element={<ProductsPage />} />
+                      <Route path="reports" element={<ReportsPage />} />
+                      <Route path="requests" element={<RequestsPage />} />
+                      <Route path="team" element={<TeamPage />} />
+                      <Route path="layouts" element={<LayoutsPage />} />
+                      <Route path="guides" element={<GuidesPage />} />
+                      <Route path="guides/new" element={<GuideEditor />} />
+                      <Route path="guides/:id" element={<GuideEditor />} />
+                      <Route path="comments" element={<CommentsPage />} />
+                      <Route path="users" element={<UserManagement />} />
+                      <Route path="roles" element={<RoleManagement />} />
+                      <Route path="settings" element={<SystemSettings />} />
+                    </Route>
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </ErrorBoundary>
+            </main>
+            <ShopOnly><Footer /><CartDrawer /></ShopOnly>
+            <ToastContainer position="bottom-right" autoClose={4000} newestOnTop />
+          </WishlistProvider>
+        </CartProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
 }
-
-export default App

@@ -1,0 +1,15 @@
+.drawer {
+  position: fixed; inset: 0 0 0 auto; width: min(28rem, 100vw); height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; color: var(--text); background: var(--white); animation: drawer-in 0.4s var(--ease);
+}
+.drawer::backdrop { background: rgb(10 28 18 / 0.6); animation: stage-fade 0.3s; }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+.drawer-inner { display: flex; flex-direction: column; height: 100%; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); }
+.drawer-title { font-size: var(--title-sm); }
+.drawer-close { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border-radius: 50%; color: inherit; background: none; }
+.drawer-close:hover { background: var(--mist-100); }
+.drawer-body { flex: 1; padding: 0.25rem 1.5rem; overflow-y: auto; }
+.drawer-foot { display: grid; gap: 0.5rem; padding: 1.25rem 1.5rem 1.5rem; border-top: 1px solid var(--border); background: var(--mist-100); }
+.drawer-total { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: var(--text-lg); font-weight: 800; font-variant-numeric: tabular-nums; }
+.drawer-full { justify-self: center; padding: 0.6rem; font-weight: 500; }

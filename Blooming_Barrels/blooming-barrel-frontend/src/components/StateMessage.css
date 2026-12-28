@@ -1,0 +1,6 @@
+.state { display: grid; justify-items: start; gap: 0.75rem; max-width: var(--measure); padding-block: 2rem; }
+.state-title { font-size: var(--title-sm); }
+.state-text { color: var(--muted); }
+.state .bb-btn { margin-top: 0.5rem; }
+.state-sun { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--marigold); animation: state-rise 1.4s var(--ease) infinite alternate; }
+@keyframes state-rise { from { transform: translateX(0) scale(0.7); opacity: 0.5; } to { transform: translateX(3rem) scale(1); opacity: 1; } }

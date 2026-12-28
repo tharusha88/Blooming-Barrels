@@ -3,50 +3,13 @@
 class Response {
     public static function json($data, $status_code = 200) {
         http_response_code($status_code);
-        header('Content-Type: application/json');
-        echo json_encode($data, JSON_UNESCAPED_UNICODE);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         exit();
     }
 
-    public static function success($message, $data = null, $status_code = 200) {
-        $response = [
-            'success' => true,
-            'message' => $message
-        ];
-        
-        if ($data !== null) {
-            $response['data'] = $data;
-        }
-        
-        self::json($response, $status_code);
-    }
-
-    public static function error($message, $status_code = 400, $errors = null) {
-        $response = [
-            'success' => false,
-            'message' => $message
-        ];
-        
-        if ($errors !== null) {
-            $response['errors'] = $errors;
-        }
-        
-        self::json($response, $status_code);
-    }
-
-    public static function unauthorized($message = 'Unauthorized') {
-        self::error($message, 401);
-    }
-
-    public static function forbidden($message = 'Forbidden') {
-        self::error($message, 403);
-    }
-
-    public static function notFound($message = 'Not Found') {
-        self::error($message, 404);
-    }
-
-    public static function serverError($message = 'Internal Server Error') {
-        self::error($message, 500);
+    // Every error has the same shape: {"success": false, "error": "plain sentence"}
+    public static function error($message, $status_code = 400) {
+        self::json(['success' => false, 'error' => $message], $status_code);
     }
 }

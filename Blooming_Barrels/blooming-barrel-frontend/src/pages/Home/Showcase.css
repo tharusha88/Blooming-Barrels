@@ -1,0 +1,37 @@
+.show { --tall: min(77svh, 50rem); min-height: 100svh; display: flex; align-items: flex-end; }
+.show-inner {
+  display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 1fr); align-items: end; gap: clamp(1.5rem, 4vw, 4rem);
+  width: 100%; padding: calc(var(--nav-height) + 1.5rem) 0 clamp(1.75rem, 6svh, 4rem) var(--edge);
+}
+.show-copy { padding-bottom: 0.25rem; }
+.show-card { animation: show-card 0.6s var(--ease); }
+@keyframes show-card { from { opacity: 0; transform: translateY(1.5rem); } }
+.show-name { font-size: clamp(4rem, 7.9vw, 8rem); line-height: 0.84; }
+.show-text { min-height: 4.5em; margin-top: 1.5rem; font-size: var(--text-lg); line-height: 1.45; }
+.show-price { margin-top: 0.75rem; font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.show-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+
+.show-strip { position: relative; display: flex; gap: 4px; height: var(--tall); }
+.show-slice {
+  position: relative; flex: 1 1 0; min-width: 0; height: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 0; background: var(--leaf-950);
+  transition: flex-grow 0.8s var(--ease), flex-basis 0.8s var(--ease);
+  animation: show-open 0.9s calc(var(--turn) * 55ms) var(--ease) both;
+}
+.show-slice[aria-pressed='true'] { flex: 0 0 calc(var(--tall) * 0.6); }
+/* The photo never resizes. Its frame opens around it. */
+.show-slice img { position: absolute; top: 0; left: 50%; width: auto; height: 100%; max-width: none; aspect-ratio: 3 / 5; transform: translateX(-50%); }
+.show-slice::after { content: ''; position: absolute; inset: 0; background: rgb(10 28 18 / 0.35); transition: opacity 0.4s; }
+.show-slice[aria-pressed='true']::after, .show-slice:hover::after { opacity: 0; }
+.show-slice:focus-visible { z-index: 1; outline-offset: -5px; }
+@keyframes show-open { from { clip-path: inset(100% 0 0); } to { clip-path: inset(0); } }
+
+@media (max-width: 62rem), (max-aspect-ratio: 1 / 1) {
+  .show { --tall: min(52svh, 34rem); }
+  .show-inner { grid-template-columns: minmax(0, 1fr); padding-left: 0; gap: 1.5rem; }
+  .show-strip { order: -1; padding-left: var(--gutter); overflow-x: auto; scrollbar-width: none; }
+  .show-slice { flex: 0 0 3.25rem; }
+  .show-copy { padding-inline: var(--gutter); }
+  .show-name { font-size: clamp(3.5rem, 15vw, 7rem); }
+  .show-text { margin-top: 0.9rem; font-size: var(--text-md); }
+}
+@media (max-height: 44rem) and (min-width: 62.01rem) { .show-text { min-height: 0; } .show-name { font-size: 5.5rem; } }

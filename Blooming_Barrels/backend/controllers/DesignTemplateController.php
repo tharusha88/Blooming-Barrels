@@ -9,14 +9,6 @@ class DesignTemplateController {
     }
 
     public function list(): void {
-        try {
-            $items = $this->model->getAll();
-            echo json_encode(['success' => true, 'templates' => $items]);
-        } catch (Exception $e) {
-            http_response_code(500);
-            echo json_encode(['success' => false, 'error' => 'Failed to fetch design templates']);
-        }
+        Response::json(['success' => true, 'templates' => $this->model->getAll()]);
     }
 }
-
-

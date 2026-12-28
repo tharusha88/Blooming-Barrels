@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Star, ShoppingCart, Heart, Share2, ChevronLeft, ChevronRight, Plus, Minus } from 'lucide-react';
 
 const ProductDetailPage = () => {

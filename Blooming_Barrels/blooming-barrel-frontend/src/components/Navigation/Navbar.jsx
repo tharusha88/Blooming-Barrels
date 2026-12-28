@@ -1,74 +1,76 @@
-import React from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { FaShoppingCart, FaUser, FaSignOutAlt } from 'react-icons/fa'
-import './Navbar.css'
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Heart, Menu, ShoppingBag, X } from 'lucide-react';
+import { useAuth } from '../../context/useAuth';
+import { useCart } from '../../context/useCart';
+import { dashboardPath } from '../../utils/roles';
+import AccountMenu from './AccountMenu';
+import SearchBox from './SearchBox';
+import './Navbar.css';
 
-export default function Navbar({ cartCount = 0, user, isLoggedIn, onLogout }) {
-  // If user is present, treat as logged in
-  const loggedIn = typeof isLoggedIn !== 'undefined' ? isLoggedIn : !!user;
+const LINKS = [
+  { to: '/shop', label: 'Shop' },
+  { to: '/design', label: 'Garden design' },
+  { to: '/blog', label: 'Care guides' },
+  { to: '/about', label: 'About' },
+];
+
+export default function Navbar() {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const { user, isLoggedIn, signOut } = useAuth();
+  const { cartCount, openDrawer } = useCart();
+  const [atTop, setAtTop] = useState(true);
+  const [openAt, setOpenAt] = useState(null); // The menu belongs to the page it was opened on, so navigating closes it.
+  const open = openAt === pathname;
+
+  useEffect(() => {
+    const update = () => setAtTop(window.scrollY < 8);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setOpenAt(null); };
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const handleSignOut = () => { setOpenAt(null); navigate('/'); signOut(); };
+  const onBag = () => { if (isLoggedIn && pathname !== '/cart') openDrawer(); else navigate('/cart'); };
+
   return (
-    <nav className="navbar">
-      <NavLink to="/" className="navbar-brand">
-        <img src="/Logo.png" alt="Logo" className="navbar-logo" />
-        Blooming Barrels
-      </NavLink>
-    <div className="navbar-links navbar-center">
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
-        >
-          Home
-        </NavLink>
-        <NavLink
-          to="/shop"
-          className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
-        >
-          Shop
-        </NavLink>
-        <NavLink
-          to="/blog"
-          className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
-        >
-          Blog
-        </NavLink>
-        <NavLink
-          to="/design"
-          className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
-        >
-          Design
-        </NavLink>
-      </div>
-      <div className="navbar-account-actions">
-        {loggedIn ? (
-          <>
-            <NavLink
-              to="/account-overview"
-              className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4em' }}
-              title="Account Overview"
-            >
-              <FaUser style={{ fontSize: '1.15em' }} />
-              Account
-            </NavLink>
-            <button
-              onClick={onLogout}
-              className="navbar-link logout-btn"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4em', background: 'none', border: 'none', cursor: 'pointer' }}
-            >
-              <FaSignOutAlt style={{ fontSize: '1.15em' }} />
-              Logout
-            </button>
-          </>
-        ) : (
-          <NavLink
-            to="/login"
-            className={({ isActive }) => isActive ? 'navbar-link active' : 'navbar-link'}
+    <header className={`nav ${atTop ? 'nav--top' : ''} ${open ? 'nav--open' : ''}`}>
+      <div className="nav-bar">
+        <Link className="nav-brand" to="/">Blooming Barrels</Link>
+        <nav id="site-menu" className="nav-menu" aria-label="Main">
+          {LINKS.map(({ to, label }) => <NavLink key={to} className="nav-link" to={to}>{label}</NavLink>)}
+          <Link className="nav-link nav-only-menu" to="/wishlist">Wishlist</Link>
+        </nav>
+        <div className="nav-search"><SearchBox onDone={() => setOpenAt(null)} /></div>
+        <div className="nav-tools">
+          {isLoggedIn
+            ? <AccountMenu user={user} dashboard={dashboardPath(user)} onSignOut={handleSignOut} />
+            : <NavLink className="nav-link nav-signin" to="/login">Sign in</NavLink>}
+          <Link className="nav-icon nav-heart" to="/wishlist" aria-label="Wishlist"><Heart size={23} aria-hidden="true" /></Link>
+          <button type="button" className="nav-icon nav-bag" aria-label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} onClick={onBag}>
+            <ShoppingBag size={23} aria-hidden="true" />
+            {cartCount > 0 && <span key={cartCount} className="nav-count">{cartCount}</span>}
+          </button>
+          <button
+            type="button" className="nav-icon nav-toggle" aria-expanded={open} aria-controls="site-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpenAt(open ? null : pathname)}
           >
-            Login
-          </NavLink>
-        )}
+            {open ? <X size={26} aria-hidden="true" /> : <Menu size={26} aria-hidden="true" />}
+          </button>
+        </div>
       </div>
-    </nav>
-  )
+    </header>
+  );
 }

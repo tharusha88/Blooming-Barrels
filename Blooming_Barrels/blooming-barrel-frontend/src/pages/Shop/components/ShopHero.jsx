@@ -1,5 +1,4 @@
-import React, { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
+import React, { useRef } from 'react';
 import HeroCarousel from '../HeroCarousel';
 import './ShopHero.css';
 import { LuChevronRight, LuChevronLeft } from "react-icons/lu";

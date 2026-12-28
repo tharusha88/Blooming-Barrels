@@ -1,0 +1,8 @@
+.cart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin-top: 0.6rem; }
+.cart-remove { min-height: 2.75rem; padding: 0; border: 0; font-weight: 500; color: var(--leaf-700); background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* The minus, number, plus control. The product page uses it too. */
+.count { display: inline-flex; align-items: center; border: 1px solid #7f968a; border-radius: var(--radius-round); }
+.count span { min-width: 1.75rem; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.count-step { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; color: inherit; background: none; }
+.count-step:hover:not(:disabled) { background: rgb(127 150 138 / 0.25); }

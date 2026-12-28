@@ -1,0 +1,5 @@
+.account-details { border-top: 1px solid var(--border); }
+.account-detail { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: 0.25rem 1rem; padding-block: 0.7rem; border-bottom: 1px solid var(--border); }
+.account-detail dt { color: var(--muted); }
+.account-detail dd { font-weight: 700; overflow-wrap: anywhere; white-space: pre-line; }
+.account-detail .account-missing { font-weight: 400; color: var(--muted); }

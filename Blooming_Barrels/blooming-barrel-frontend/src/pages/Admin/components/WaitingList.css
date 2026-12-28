@@ -1,0 +1,7 @@
+/* The one loud thing in the dashboard: work that needs doing. */
+.waiting { --focus: var(--marigold); margin-bottom: 2.5rem; padding: 1.4rem 1.6rem 1.6rem; border-radius: var(--radius-panel); color: var(--white); background: var(--leaf-900); }
+.waiting-title { font-size: var(--text-lg); }
+.waiting-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr)); gap: 1.1rem 1.75rem; margin-top: 0.75rem; }
+.waiting-job { display: block; color: inherit; text-decoration-color: transparent; }
+.waiting-job:hover { text-decoration-color: currentColor; }
+.waiting-count { display: block; font-family: var(--font-tall); font-size: 3.75rem; font-weight: 800; line-height: 0.95; color: var(--marigold); }

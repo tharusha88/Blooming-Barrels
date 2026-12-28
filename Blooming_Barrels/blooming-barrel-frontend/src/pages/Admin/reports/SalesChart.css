@@ -1,0 +1,29 @@
+.sales { max-width: 60rem; }
+.sales-plot { position: relative; height: 15rem; margin: 2rem 0 2.25rem 4rem; }
+.sales-line { position: absolute; inset-inline: 0; border-top: 1px solid var(--border); }
+.sales-line > span { position: absolute; right: calc(100% + 0.6rem); top: -0.75em; white-space: nowrap; color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
+
+.sales-months { position: absolute; inset: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.sales-months li { position: relative; }
+.sales-month { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; width: 100%; padding: 0; border: 0; border-radius: 0; background: none; cursor: default; }
+.sales-bar { position: relative; width: min(1.5rem, 60%); border-radius: 4px 4px 0 0; background: var(--leaf-500); }
+.sales-month:is(:hover, :focus) .sales-bar { background: var(--leaf-700); }
+.sales-best { position: absolute; bottom: calc(100% + 0.3rem); left: 50%; white-space: nowrap; font-size: var(--text-sm); font-weight: 700; color: var(--leaf-900); background: var(--white); transform: translateX(-50%); }
+.sales-months li:last-child .sales-best { left: auto; right: 0; transform: none; }
+.sales-name { position: absolute; top: calc(100% + 0.45rem); inset-inline: -0.25rem; text-align: center; color: var(--muted); }
+
+.sales-tip {
+  position: absolute; z-index: 1; top: 0; left: calc(50% + 1.1rem); display: none; width: max-content; padding: 0.55rem 0.8rem; border-radius: var(--radius);
+  font-size: var(--text-sm); font-weight: 400; text-align: left; color: var(--white); background: var(--leaf-950); pointer-events: none;
+}
+.sales-tip--left { left: auto; right: calc(50% + 1.1rem); }
+.sales-tip strong { display: block; font-size: var(--text-md); }
+.sales-month:is(:hover, :focus) .sales-tip { display: block; }
+.sales-month:is(:hover, :focus) .sales-best { visibility: hidden; }
+
+.sales-table summary { width: fit-content; min-height: 2.5rem; padding-block: 0.5rem; font-weight: 700; color: var(--leaf-700); cursor: pointer; }
+.sales-table .admin-table { max-width: 34rem; }
+@media (max-width: 40rem) {
+  .sales-plot { margin-left: 3.4rem; }
+  .sales-name { font-size: 0.75rem; }
+}

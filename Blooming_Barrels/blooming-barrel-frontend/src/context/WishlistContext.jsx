@@ -1,63 +1,41 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { fetchWishlist, removeFromWishlist, addToWishlist } from '../api/wishlistAPI';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { apiCall } from '../utils/api';
+import { useAuth } from './useAuth';
+import { WishlistContext } from './useWishlist';
 
-const WishlistContext = createContext();
+const sameProduct = (item, productId) => Number(item.product_id) === Number(productId);
 
 export function WishlistProvider({ children }) {
-  const [wishlist, setWishlist] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [state, setState] = useState({ owner: undefined, items: [], error: null });
 
-  const fetchWishlistData = async () => {
-    setLoading(true);
-    setError(null);
+  const refresh = useCallback(async () => {
     try {
-      const res = await fetchWishlist();
-      if (Array.isArray(res.items)) {
-        setWishlist(res.items);
-      } else if (Array.isArray(res)) {
-        setWishlist(res);
-      } else {
-        setWishlist([]);
-        setError('Failed to fetch wishlist');
-      }
-    } catch (err) {
-      setError('Failed to fetch wishlist');
-      setWishlist([]);
-    } finally {
-      setLoading(false);
+      const data = userId === null ? { items: [] } : await apiCall('/api/wishlist');
+      setState({ owner: userId, items: Array.isArray(data) ? data : data.items || [], error: null });
+    } catch (error) {
+      setState({ owner: userId, items: [], error: error.message });
     }
-  };
+  }, [userId]);
 
-  useEffect(() => {
-    fetchWishlistData();
-  }, []);
+  useEffect(() => { refresh(); }, [refresh]);
 
-  const addItem = async (productId) => {
-    try {
-      await addToWishlist(productId);
-      fetchWishlistData();
-    } catch (err) {
-      setError('Failed to add item to wishlist');
-    }
-  };
+  /** Adds or removes a product. Throws if the server refuses. */
+  const toggle = useCallback(async (productId, saved) => {
+    if (saved) await apiCall(`/api/wishlist/${productId}`, { method: 'DELETE' });
+    else await apiCall('/api/wishlist', { method: 'POST', body: JSON.stringify({ product_id: productId }) });
+    await refresh();
+  }, [refresh]);
 
-  const removeItem = async (productId) => {
-    try {
-      await removeFromWishlist(productId);
-      setWishlist(wishlist.filter(item => item.product_id !== productId));
-    } catch (err) {
-      setError('Failed to remove item from wishlist');
-    }
-  };
+  const value = useMemo(() => ({
+    wishlist: state.items,
+    error: state.error,
+    loading: state.owner !== userId,
+    isSaved: (productId) => state.items.some((item) => sameProduct(item, productId)),
+    toggle,
+    refresh,
+  }), [state, userId, toggle, refresh]);
 
-  return (
-    <WishlistContext.Provider value={{ wishlist, loading, error, fetchWishlistData, addItem, removeItem }}>
-      {children}
-    </WishlistContext.Provider>
-  );
-}
-
-export function useWishlist() {
-  return useContext(WishlistContext);
+  return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>;
 }

@@ -1,182 +1,59 @@
-import { getStoredUser } from '../utils/jwt';
-// pages/Blog.jsx
-import React, { useEffect, useState } from "react";
-import axios from "axios";
-import Navbar from "../components/Navigation/Navbar";
-import "./Blog.css";
+import { useCallback, useEffect, useState } from 'react';
+import ArticleCard from '../components/ArticleCard';
+import PageHero from '../components/PageHero';
+import StateMessage from '../components/StateMessage';
+import { getArticleCategories, getArticles } from '../utils/api';
+import './Blog.css';
 
+const ALL = 'All guides';
 
 export default function Blog() {
-  const user = getStoredUser();
-  const [articles, setArticles] = useState([]);
-  const [categories, setCategories] = useState([{ id: 0, name: "All" }]);
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(true);
-  // Optionally: add user/cartCount/isLoggedIn/onLogout props if needed
+  const [state, setState] = useState({ status: 'loading', articles: [], categories: [], error: '' });
+  const [category, setCategory] = useState(ALL);
+  const [search, setSearch] = useState('');
 
-  // Fetch categories + articles
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [catRes, artRes] = await Promise.all([
-          axios.get("/api/article_categories"),
-          axios.get("/api/articles"),
-        ]);
-
-        // Format categories
-        setCategories([{ id: 0, name: "All" }, ...catRes.data]);
-
-        // Articles from backend
-        setArticles(artRes.data);
-      } catch (err) {
-        console.error("Error loading blog data:", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
+  const load = useCallback(async () => {
+    const [articles, categories] = await Promise.all([getArticles(), getArticleCategories()]);
+    setState(articles.success
+      ? { status: 'ready', articles: articles.articles, categories: categories.success ? categories.categories : [], error: '' }
+      : { status: 'failed', articles: [], categories: [], error: articles.error });
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  // Filtering
-  const filteredArticles = articles.filter((post) => {
-    const categoryMatch =
-      selectedCategory === "All" || post.category_name === selectedCategory;
-    const searchMatch =
-      post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.excerpt.toLowerCase().includes(searchQuery.toLowerCase());
-    return categoryMatch && searchMatch;
-  });
-
-  // Featured article
-  const featuredPost = filteredArticles.find((post) => post.featured === 1);
-  const regularPosts = filteredArticles.filter((p) => p !== featuredPost);
-
-  if (loading) {
-    return (
-      <div className="blog-loading">
-        <p>Loading articles...</p>
-      </div>
-    );
-  }
+  const { status, articles, categories, error } = state;
+  const words = search.trim().toLowerCase();
+  const shown = articles.filter((article) =>
+    (category === ALL || article.category_name === category)
+    && (!words || `${article.title} ${article.excerpt || ''}`.toLowerCase().includes(words)));
+  const used = categories.filter(({ name }) => name !== 'Uncategorized' && articles.some((article) => article.category_name === name));
+  const lead = category === ALL && !words ? shown.find((article) => article.featured_image) : null;
+  const rest = shown.filter((article) => article !== lead);
 
   return (
     <>
-  <Navbar user={user} />
-      <div className="blog-page">
-      {/* Hero Section */}
-      <div className="blog-hero">
-        <div className="hero-content">
-          <h1>Garden Learning Hub</h1>
-          <p>
-            Expert tips, guides, and inspiration to help you grow your perfect
-            garden
-          </p>
-          <div className="search-bar">
-            <input
-              type="text"
-              placeholder="Search articles..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="search-input"
-            />
-            <button className="search-btn">🔍</button>
-          </div>
+      <title>Care guides | Blooming Barrels</title>
+      <PageHero photo="cactus-sunset" position="50% 55%" title="How to keep it growing." text="Light, water, soil and the small mistakes that kill cacti.">
+        <div className="guides-search">
+          <label className="visually-hidden" htmlFor="guides-search">Search the guides</label>
+          <input id="guides-search" type="search" className="bb-input" placeholder="Search the guides" value={search} onChange={(event) => setSearch(event.target.value)} />
         </div>
-      </div>
-
-      {/* Category Filters */}
-      <div className="blog-filters">
-        <div className="category-tabs">
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              className={`category-tab ${
-                selectedCategory === cat.name ? "active" : ""
-              }`}
-              onClick={() => setSelectedCategory(cat.name)}
-            >
-              {cat.name}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Featured Post */}
-      {featuredPost && selectedCategory === "All" && searchQuery === "" && (
-        <div className="featured-post">
-          <div className="featured-image">
-            {featuredPost.featured_image ? (
-              <img src={featuredPost.featured_image} alt={featuredPost.title} />
-            ) : null}
-            <div className="featured-badge">Featured</div>
+      </PageHero>
+      <div className="bb-wrap guides">
+        {status === 'loading' && <StateMessage busy title="Fetching the guides" />}
+        {status === 'failed' && <StateMessage title="The guides could not load" text={error} action={{ label: 'Try again', onClick: load }} />}
+        {status === 'ready' && articles.length === 0 && <StateMessage title="No guides published yet" text="The first ones will appear here." />}
+        {used.length > 1 && (
+          <div className="guides-filter" role="group" aria-label="Filter by topic">
+            {[ALL, ...used.map(({ name }) => name)].map((name) => (
+              <button key={name} type="button" className="guides-topic" aria-pressed={name === category} onClick={() => setCategory(name)}>{name}</button>
+            ))}
           </div>
-          <div className="featured-content">
-            <div className="post-meta">
-              <span className="category">{featuredPost.category_name}</span>
-              <span className="date">
-                {new Date(featuredPost.published_at).toLocaleDateString()}
-              </span>
-              <span className="read-time">{featuredPost.read_time} min read</span>
-            </div>
-            <h2>{featuredPost.title}</h2>
-            <p>{featuredPost.excerpt}</p>
-            <div className="author">
-              <span>By {featuredPost.author}</span>
-            </div>
-            <button className="read-more-btn">Read Full Article</button>
-          </div>
-        </div>
-      )}
-
-      {/* Blog Posts Grid */}
-      <div className="blog-grid">
-        {regularPosts.length === 0 ? (
-          <p>No articles found.</p>
-        ) : (
-          regularPosts.map((post) => (
-            <article key={post.id} className="blog-card">
-              <div className="blog-image">
-                {post.featured_image ? (
-                  <img src={post.featured_image} alt={post.title} />
-                ) : null}
-                <div className="category-badge">{post.category_name}</div>
-              </div>
-              <div className="blog-content">
-                <div className="post-meta">
-                  <span className="date">
-                    {new Date(post.published_at).toLocaleDateString()}
-                  </span>
-                  <span className="read-time">{post.read_time} min read</span>
-                </div>
-                <h3>{post.title}</h3>
-                <p>{post.excerpt}</p>
-                <button className="read-more-btn" onClick={() => window.location.href = `/blog/${post.id}`}>Read More</button>
-              </div>
-            </article>
-          ))
         )}
-      </div>
-
-      {/* Newsletter Signup */}
-      <div className="newsletter-section">
-        <div className="newsletter-content">
-          <h2>Stay Updated</h2>
-          <p>
-            Get the latest gardening tips and exclusive content delivered to your
-            inbox
-          </p>
-          <div className="newsletter-form">
-            <input
-              type="email"
-              placeholder="Enter your email address"
-              className="email-input"
-            />
-            <button className="subscribe-btn">Subscribe</button>
-          </div>
-        </div>
-      </div>
+        {lead && <ArticleCard article={lead} lead />}
+        {rest.length > 0 && <div className="guides-grid">{rest.map((article) => <ArticleCard key={article.id} article={article} />)}</div>}
+        {status === 'ready' && articles.length > 0 && shown.length === 0 && (
+          <StateMessage title="No guide matches that" text="Try a shorter word, or look through every topic." action={{ label: 'Show all guides', onClick: () => { setSearch(''); setCategory(ALL); } }} />
+        )}
       </div>
     </>
   );

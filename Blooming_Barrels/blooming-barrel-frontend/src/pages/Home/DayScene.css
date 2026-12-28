@@ -1,0 +1,58 @@
+.day { --day: 0; position: relative; height: 420svh; background: var(--leaf-900); }
+.day-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; color: var(--white); }
+.day-stage[data-tone='light'] { color: var(--leaf-900); }
+.day-scene { position: absolute; inset: 0; pointer-events: none; }
+.day-scene[data-active='true'] { pointer-events: auto; }
+.day-photo, .day-photo img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.day-photo { will-change: opacity, transform; }
+.day-photo img { object-fit: cover; }
+.day-photo::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(to bottom, rgb(20 48 31 / 0.6), transparent 8rem),
+    linear-gradient(to top, rgb(20 48 31 / 0.92), transparent 15rem),
+    linear-gradient(80deg, rgb(20 48 31 / 0.88), rgb(20 48 31 / 0.5) 36%, transparent 66%);
+}
+.day-scene[data-tone='light'] .day-photo::after {
+  background: linear-gradient(to top, rgb(255 255 255 / 0.85), transparent 14rem), linear-gradient(80deg, rgb(255 255 255 / 0.5), transparent 50%);
+}
+
+/* All copy sits above all photos, so text never fades under the next picture. */
+.day-copy {
+  position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center;
+  padding-top: var(--nav-height); color: var(--white);
+}
+.day-scene[data-tone='light'] .day-copy { color: var(--leaf-900); }
+.day-title { max-width: 5.5em; text-wrap: balance; font-size: var(--title-lg); line-height: 0.86; }
+.day-text { max-width: 25rem; margin-block: 1.1rem 1.6rem; font-size: var(--text-lg); line-height: 1.4; }
+
+.day-dial { position: absolute; z-index: 3; right: var(--gutter); bottom: clamp(1.5rem, 4vh, 3rem); width: min(24rem, 40vw); }
+.day-arc { position: relative; aspect-ratio: 3 / 1; margin-inline: 1.5rem; }
+.day-arc svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.75; }
+.day-sun {
+  --turn: calc((1 - var(--day)) * 180deg);
+  position: absolute; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--marigold);
+  left: calc(50% + 46.67% * cos(var(--turn))); top: calc(96% - 84% * sin(var(--turn)));
+  transform: translate(-50%, -50%); box-shadow: 0 0 0 0.45rem rgb(242 168 29 / 0.3);
+}
+.day-times { display: flex; justify-content: space-between; margin-top: 0.75rem; }
+.day-time { min-height: 2.75rem; padding: 0 0.35rem; border: 0; font-weight: 500; color: inherit; background: none; }
+.day-time:hover { text-decoration: underline; text-underline-offset: 0.3em; }
+.day-time[aria-current] { font-weight: 800; }
+
+/* Reduced motion: the same four scenes, one after another. */
+.day--still, .day--still .day-stage { position: static; height: auto; }
+.day--still .day-scene { position: relative; min-height: 80svh; overflow: hidden; pointer-events: auto; }
+
+/* Phones and upright tablets: words sit below the plant instead of beside it. */
+@media (max-width: 48rem), (max-aspect-ratio: 1 / 1) {
+  .day-photo::after { background: linear-gradient(to top, rgb(20 48 31 / 0.95) 12%, rgb(20 48 31 / 0.6) 45%, transparent 75%); }
+  .day-scene[data-tone='light'] .day-photo::after { background: linear-gradient(to top, rgb(255 255 255 / 0.95) 15%, rgb(255 255 255 / 0.7) 42%, transparent 68%); }
+  .day-copy { justify-content: flex-end; padding-bottom: 8.5rem; }
+  .day-dial { left: var(--gutter); width: auto; bottom: 1.25rem; }
+  .day-arc { height: 3.25rem; aspect-ratio: auto; }
+  .day-arc svg { display: none; }
+  .day-arc { border-bottom: 2px solid currentColor; height: 0; margin-inline: 0.5rem; }
+  .day-sun { left: calc(var(--day) * 100%); top: 1px; width: 1.25rem; height: 1.25rem; box-shadow: 0 0 0 0.3rem rgb(242 168 29 / 0.3); }
+  .day--still .day-copy { padding-bottom: 3rem; }
+}

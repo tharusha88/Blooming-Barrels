@@ -1,14 +1,15 @@
 import React from "react";
 import { FaShoppingCart, FaBookOpen, FaFileAlt, FaCamera, FaArrowRight, FaWrench } from "react-icons/fa";
 import './FeaturesSection.css';
+import { useNavigate } from 'react-router-dom';
 import { Leaf, Sun, Flower2 } from 'lucide-react';
 
-const features = [
+const features = [ 
   {
     icon: <FaShoppingCart />, color: 'icon-bg-green',
     title: "Premium Plant Shop",
     desc: "Curated selection of plants, seeds, pots, and tools. Filter by color, size, and growing conditions.",
-    link: "#shop"
+    link: "/shop"
   },
   {
     icon: <FaBookOpen />, color: 'icon-bg-green',
@@ -37,9 +38,10 @@ const features = [
 ];
 
 const FeaturesSection = () => {
+  const navigate = useNavigate();
   return (
     <section className="features-section">
-      <div className="features-container">
+      <div className="features-container" >
         <h2 className="features-title">Everything for Your Garden Journey</h2>
         <p className="features-subtitle">From planning to planting, we provide comprehensive solutions for garden enthusiasts at every level.</p>
         <div className="features-grid">
@@ -50,9 +52,22 @@ const FeaturesSection = () => {
               </div>
               <h3 className="feature-card-title">{feature.title}</h3>
               <p className="feature-desc">{feature.desc}</p>
-              <a href={feature.link} className="feature-link">
-                Learn More <FaArrowRight className="feature-link-arrow" />
-              </a>
+              {feature.title === 'Premium Plant Shop' ? (
+                <span
+                  className="feature-link"
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: 'pointer', userSelect: 'none' }}
+                  onClick={() => navigate('/shop')}
+                  onKeyPress={e => { if (e.key === 'Enter' || e.key === ' ') navigate('/shop'); }}
+                >
+                  Learn More <FaArrowRight className="feature-link-arrow" />
+                </span>
+              ) : (
+                <a href={feature.link} className="feature-link">
+                  Learn More <FaArrowRight className="feature-link-arrow" />
+                </a>
+              )}
             </div>
           ))}
         </div>

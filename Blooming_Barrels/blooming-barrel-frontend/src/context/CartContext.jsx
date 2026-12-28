@@ -1,47 +1,43 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { getCart } from '../utils/api';
-
-const CartContext = createContext();
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { addToCart, getCart, removeFromCart, updateCartItem } from '../utils/api';
+import { useAuth } from './useAuth';
+import { CartContext } from './useCart';
 
 export function CartProvider({ children }) {
-  const [cart, setCart] = useState([]);
-  const [cartCount, setCartCount] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  const [state, setState] = useState({ owner: undefined, items: [], error: null });
 
-  // Fetch cart on mount
-  useEffect(() => {
-    fetchCart();
-    // eslint-disable-next-line
-  }, []);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const openDrawer = useCallback(() => setDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
-  const fetchCart = async () => {
-    setLoading(true);
-    const res = await getCart();
-    if (res.success) {
-      // Support both array and object with items property
-      let items = [];
-      if (Array.isArray(res.cart)) {
-        items = res.cart;
-      } else if (res.cart && Array.isArray(res.cart.items)) {
-        items = res.cart.items;
-      }
-      setCart(items);
-      setCartCount(items.length);
-    } else {
-      setCart([]);
-      setCartCount(0);
-    }
-    setLoading(false);
-  };
+  const fetchCart = useCallback(async () => {
+    const result = userId === null ? { success: true, cart: { items: [] } } : await getCart();
+    setState({ owner: userId, items: result.success ? result.cart.items : [], error: result.success ? null : result.error });
+    return result;
+  }, [userId]);
 
-  // Expose cart, count, and a way to refresh
-  return (
-    <CartContext.Provider value={{ cart, cartCount, setCart, setCartCount, fetchCart, loading }}>
-      {children}
-    </CartContext.Provider>
-  );
-}
+  useEffect(() => { fetchCart(); }, [fetchCart]);
 
-export function useCart() {
-  return useContext(CartContext);
+  const apply = useCallback(async (request) => {
+    const result = await request;
+    if (result.success) setState({ owner: userId, items: result.cart.items, error: null });
+    return result;
+  }, [userId]);
+
+  const value = useMemo(() => ({
+    cart: state.items,
+    cartCount: state.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+    cartTotal: state.items.reduce((sum, item) => sum + Number(item.price || 0) * Number(item.quantity || 0), 0),
+    error: state.error,
+    loading: state.owner !== userId,
+    fetchCart,
+    addItem: (productId, quantity = 1) => apply(addToCart(productId, quantity)),
+    setQuantity: (productId, quantity) => apply(updateCartItem(productId, quantity)),
+    removeItem: (productId) => apply(removeFromCart(productId)),
+    drawerOpen, openDrawer, closeDrawer,
+  }), [state, userId, fetchCart, apply, drawerOpen, openDrawer, closeDrawer]);
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

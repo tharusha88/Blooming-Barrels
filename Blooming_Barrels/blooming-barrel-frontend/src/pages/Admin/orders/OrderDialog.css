@@ -1,0 +1,8 @@
+.order-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.75rem 1.5rem; }
+.order-facts dt { color: var(--muted); }
+.order-facts dd { font-weight: 700; overflow-wrap: anywhere; }
+.order-facts > :last-child { grid-column: 1 / -1; }
+.order-lines { margin-top: 1rem; }
+.order-lines .line { grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: 1rem; padding-block: 0.75rem; }
+.order-lines .line-name { font-size: var(--text-md); }
+.order-total { display: flex; justify-content: space-between; margin-block: 0.9rem 1.5rem; font-size: var(--text-lg); font-weight: 800; font-variant-numeric: lining-nums tabular-nums; }

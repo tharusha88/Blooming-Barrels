@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../utils/helpers.php';
 
 class OrderHistory
 {
@@ -9,30 +10,38 @@ class OrderHistory
         $this->db = $db;
     }
 
-    // Fetch all orders for a user, including items and product details
+    // Fetch all orders for a user, newest first, including items and product details
     public function getOrdersByUserId($user_id)
     {
-        // Fetch orders
         $stmt = $this->db->prepare("
-            SELECT id, user_id, status, total, created_at, updated_at
-            FROM order_history
-            WHERE user_id = :user_id
-            ORDER BY created_at DESC
+            SELECT o.id, o.user_id, o.status, o.total, o.created_at, o.updated_at, d.address
+            FROM order_history o
+            LEFT JOIN order_delivery d ON d.order_id = o.id
+            WHERE o.user_id = ?
+            ORDER BY o.created_at DESC, o.id DESC
         ");
-        $stmt->execute(['user_id' => $user_id]);
+        $stmt->execute([$user_id]);
         $orders = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        // For each order, fetch items and product details
+        $itemStmt = $this->db->prepare("
+            SELECT oi.product_id, oi.quantity, oi.price, p.name, p.image_url
+            FROM order_items oi
+            JOIN products p ON oi.product_id = p.id
+            WHERE oi.order_id = ?
+            ORDER BY oi.id
+        ");
         foreach ($orders as &$order) {
-            $itemStmt = $this->db->prepare("
-                SELECT oi.product_id, oi.quantity, oi.price,
-                       p.name, p.price AS product_price, p.image_url
-                FROM order_items oi
-                JOIN products p ON oi.product_id = p.id
-                WHERE oi.order_id = :order_id
-            ");
-            $itemStmt->execute(['order_id' => $order['id']]);
-            $order['items'] = $itemStmt->fetchAll(PDO::FETCH_ASSOC);
+            $itemStmt->execute([$order['id']]);
+            $order['total'] = (float)$order['total'];
+            $order['items'] = array_map(function ($item) {
+                return [
+                    'product_id' => (int)$item['product_id'],
+                    'name' => $item['name'],
+                    'quantity' => (int)$item['quantity'],
+                    'price' => (float)$item['price'],
+                    'image_url' => assetUrl($item['image_url'])
+                ];
+            }, $itemStmt->fetchAll(PDO::FETCH_ASSOC));
         }
         unset($order);
         return $orders;

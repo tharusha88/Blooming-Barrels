@@ -1,51 +1,63 @@
 <?php
+require_once __DIR__ . '/../config/Database.php';
+require_once __DIR__ . '/../utils/helpers.php';
+require_once __DIR__ . '/../utils/JWTUtil.php';
 
 class AuthMiddleware {
+    private static $user = false; // false until it has been looked up in this request
+
+    // The signed-in user as ['id', 'email', 'role_id', 'role'], or null.
+    // The session is used first, then a Bearer token. The role always comes from the
+    // database, so a changed role or a closed account takes effect at once.
+    public static function user() {
+        if (self::$user === false) {
+            $user_id = $_SESSION['user_id'] ?? self::userIdFromToken();
+            self::$user = $user_id ? self::load((int)$user_id) : null;
+        }
+        return self::$user;
+    }
+
     public static function verifyAuth() {
-        error_log("AUTH DEBUG: Checking authentication");
-        error_log("AUTH SESSION: " . print_r($_SESSION, true));
-        error_log("AUTH HEADERS: " . print_r(getallheaders(), true));
+        return self::user() !== null;
+    }
 
-        // Check session first
-        if (isset($_SESSION['user_id'])) {
-            error_log("AUTH DEBUG: User authenticated via session: " . $_SESSION['user_id']);
-            return true;
+    // $roles are plain names such as 'admin'. See normaliseRole().
+    public static function hasRole($roles) {
+        $user = self::user();
+        return $user !== null && in_array($user['role'], $roles, true);
+    }
+
+    private static function load($user_id) {
+        $db = (new Database())->getConnection();
+        $stmt = $db->prepare("
+            SELECT u.id, u.email, u.role_id, r.name AS role_name
+            FROM users u
+            LEFT JOIN roles r ON u.role_id = r.id
+            WHERE u.id = ? AND u.is_active = 1
+        ");
+        $stmt->execute([$user_id]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
         }
+        return [
+            'id' => (int)$row['id'],
+            'email' => $row['email'],
+            'role_id' => (int)$row['role_id'],
+            'role' => normaliseRole($row['role_name'])
+        ];
+    }
 
-        // Check Authorization header
-        $headers = getallheaders();
-        $authHeader = $headers['Authorization'] ?? '';
-
-        if (empty($authHeader)) {
-            error_log("AUTH DEBUG: No Authorization header found");
-            return false;
+    private static function userIdFromToken() {
+        $header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+        if ($header === '' && function_exists('getallheaders')) {
+            $headers = array_change_key_case(getallheaders(), CASE_LOWER);
+            $header = $headers['authorization'] ?? '';
         }
-
-        if (!preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
-            error_log("AUTH DEBUG: Invalid Authorization header format");
-            return false;
+        if (!preg_match('/^Bearer\s+(\S+)$/i', trim($header), $matches)) {
+            return null;
         }
-
-        $token = $matches[1];
-        error_log("AUTH DEBUG: Found token: " . $token);
-
-        // Verify token
-        require_once __DIR__ . '/../utils/JWTUtil.php';
-        try {
-            $payload = JWTUtil::verifyToken($token);
-            if ($payload) {
-                // Set session data from token
-                $_SESSION['user_id'] = $payload['user_id'];
-                $_SESSION['user_email'] = $payload['email'];
-                $_SESSION['user_role'] = $payload['role'];
-                error_log("AUTH DEBUG: Token verified, session created for user: " . $payload['user_id']);
-                return true;
-            }
-        } catch (Exception $e) {
-            error_log("AUTH ERROR: Token verification failed: " . $e->getMessage());
-        }
-
-        error_log("AUTH DEBUG: Authentication failed");
-        return false;
+        $payload = JWTUtil::verifyToken($matches[1]);
+        return $payload ? $payload['user_id'] : null;
     }
 }

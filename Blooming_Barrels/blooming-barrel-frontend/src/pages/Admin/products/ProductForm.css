@@ -1,0 +1,5 @@
+.product-facts { border: 0; }
+.product-facts legend { font-weight: 700; font-size: var(--text-md); }
+.product-facts .admin-hint { margin-bottom: 0.75rem; }
+.product-sale { display: flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; font-weight: 700; }
+.product-sale input { width: 1.2rem; height: 1.2rem; accent-color: var(--leaf-700); }

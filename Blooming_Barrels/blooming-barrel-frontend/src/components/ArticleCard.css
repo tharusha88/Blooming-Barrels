@@ -1,0 +1,14 @@
+.guide-link { display: grid; gap: 1rem; color: inherit; text-decoration: none; }
+.guide-frame { aspect-ratio: 3 / 2; overflow: hidden; background: var(--mist-100); }
+.guide-frame .photo { transition: transform 0.7s var(--ease); }
+.guide-link:hover img.photo { transform: scale(1.04); }
+.guide-title { font-size: var(--text-lg); line-height: 1.15; overflow-wrap: anywhere; }
+.guide-link:hover .guide-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.18em; }
+.guide-text { display: -webkit-box; margin-top: 0.5rem; overflow: hidden; color: var(--muted); -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.guide-meta { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-top: 0.6rem; font-size: var(--text-sm); color: var(--muted); }
+
+.guide--lead .guide-title { font-family: var(--font-tall); font-size: var(--title-md); line-height: 0.95; }
+.guide--lead .guide-text { font-size: var(--text-lg); line-height: 1.4; }
+@media (min-width: 52rem) {
+  .guide--lead .guide-link { grid-template-columns: 1.5fr 1fr; align-items: end; gap: 2.5rem; }
+}

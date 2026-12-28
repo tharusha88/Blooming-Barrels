@@ -1,143 +1,33 @@
-import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
-import './AddUserForm.css';
+import useFormSubmit from '../../../hooks/useFormSubmit';
+import { createUser } from '../../../utils/api';
+import AdminDialog from './AdminDialog';
+import AdminField from './AdminField';
+import AdminNotice from './AdminNotice';
+import FormActions from './FormActions';
+import UserFields from './UserFields';
 
-const AddUserForm = ({ roles, onUserAdded }) => {
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    phone: '',
-    address: '',
-    dob: '',
-    role_id: ''
-  });
-  const [loading, setLoading] = useState(false);
-
-  const handleChange = e => {
-    const { name, value } = e.target;
-    console.log(`Form field changed - ${name}:`, value);
-    if (name === 'role_id') {
-      console.log('Selected role ID:', value, 'Type:', typeof value);
-      const selectedRole = roles.find(r => r.id.toString() === value);
-      console.log('Selected role details:', selectedRole);
-    }
-    setForm({ ...form, [name]: value });
-  };
-
-  const handleSubmit = async e => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      if (!form.role_id) {
-        toast.error('Please select a role');
-        setLoading(false);
-        return;
-      }
-
-      // Prepare user data
-      const [firstName, ...lastNameParts] = form.name.split(' ');
-      const userData = {
-        first_name: firstName || '',
-        last_name: lastNameParts.join(' ') || '',
-        email: form.email,
-        password: form.password,
-        phone: form.phone,
-        address: form.address,
-        dob: form.dob,
-        role_id: parseInt(form.role_id, 10) // Convert role_id to number
-      };
-
-      console.log('Creating user with data:', userData);
-
-      console.log('Sending user data:', userData); // Debug log
-
-      // Make API call to register user
-      const response = await fetch('http://localhost/backend/api/auth/register', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(userData),
-        credentials: 'include' // Important for sessions/cookies
-      });
-
-      const data = await response.json();
-      console.log('Response data:', data); // Debug log
-      
-      if (response.ok) {
-        toast.success('User added successfully!');
-        setForm({ name: '', email: '', password: '', phone: '', address: '', dob: '', role_id: '' });
-        if (onUserAdded) onUserAdded(data.user);
-      } else {
-        throw new Error(data.error || 'Failed to add user');
-      }
-    } catch (err) {
-      const errorMessage = err.message || 'Failed to add user. Please try again.';
-      toast.error(errorMessage);
-      console.error('User creation error:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+/** With only one role in `roles`, that role is already chosen. */
+export default function AddUserForm({ title = 'Add user', roles, onClose, onUserAdded }) {
+  const form = useFormSubmit(
+    (values) => createUser({ ...values, role_id: Number(values.role_id), date_of_birth: values.date_of_birth || null }),
+    (result, values) => {
+      toast.success(`${values.first_name} ${values.last_name} added`);
+      onUserAdded?.(result.data);
+      onClose();
+    },
+  );
 
   return (
-    <form className="add-user-form" onSubmit={handleSubmit}>
-      <h3>Add New User</h3>
-      
-      <div className="form-group">
-        <label>Name</label>
-        <input name="name" value={form.name} onChange={handleChange} required />
-      </div>
-      <div className="form-group">
-        <label>Email</label>
-        <input name="email" type="email" value={form.email} onChange={handleChange} required />
-      </div>
-      <div className="form-group">
-        <label>Password</label>
-        <input name="password" type="password" value={form.password} onChange={handleChange} required />
-      </div>
-      <div className="form-group">
-        <label>Phone</label>
-        <input name="phone" value={form.phone} onChange={handleChange} />
-      </div>
-      <div className="form-group">
-        <label>Address</label>
-        <input name="address" value={form.address} onChange={handleChange} />
-      </div>
-      <div className="form-group">
-        <label>Date of Birth</label>
-        <input name="dob" type="date" value={form.dob} onChange={handleChange} />
-      </div>
-      <div className="form-group">
-        <label>User Role</label>
-        {console.log('Available roles:', roles)}
-        <select 
-          name="role_id" 
-          value={form.role_id} 
-          onChange={handleChange} 
-          required
-        >
-          <option value="">Select Role</option>
-          {roles && roles.length > 0 ? (
-            roles.map(role => (
-              <option key={role.id} value={role.id.toString()}>
-                {role.name}
-              </option>
-            ))
-          ) : (
-            <option value="" disabled>Loading roles...</option>
-          )}
-        </select>
-        {roles && roles.length === 0 && (
-          <small style={{color: '#dc3545'}}>No roles available. Please create roles first.</small>
-        )}
-      </div>
-      <button type="submit" className="btn btn-primary" disabled={loading}>
-        {loading ? 'Adding...' : 'Add User'}
-      </button>
-    </form>
+    <AdminDialog title={title} onClose={onClose}>
+      <form className="admin-form" onSubmit={form.onSubmit}>
+        {roles.length === 0 && <AdminNotice tone="error">The list of roles could not load, and every user needs one. Close this and reload the page.</AdminNotice>}
+        <div className="admin-fields">
+          <UserFields roles={roles} />
+          <AdminField label="Password" name="password" type="password" minLength={6} autoComplete="new-password" hint="At least 6 characters." full required />
+        </div>
+        <FormActions error={form.error} saving={form.saving} label={title} savingLabel="Adding" disabled={roles.length === 0} onCancel={onClose} />
+      </form>
+    </AdminDialog>
   );
-};
-
-export default AddUserForm;
+}

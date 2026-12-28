@@ -1,7 +1,25 @@
 <?php
+require_once __DIR__ . '/../config/constants.php';
 
 class JWTUtil {
-    private static $secret_key = 'your-secret-key-here'; // In production, this should be in a secure config file
+    // From the JWT_SECRET environment variable, or a random secret made once and kept on disk
+    private static function secret() {
+        $secret = (string)getenv('JWT_SECRET');
+        if ($secret === '') {
+            if (!is_file(JWT_SECRET_FILE)) {
+                file_put_contents(JWT_SECRET_FILE, bin2hex(random_bytes(32)), LOCK_EX);
+            }
+            $secret = trim((string)file_get_contents(JWT_SECRET_FILE));
+        }
+        if (strlen($secret) < 32) {
+            throw new Exception('JWT secret is missing or too short');
+        }
+        return $secret;
+    }
+
+    private static function sign($text) {
+        return base64_encode(hash_hmac('sha256', $text, self::secret(), true));
+    }
 
     public static function generateToken($user_id, $email, $role) {
         $header = base64_encode(json_encode([
@@ -14,51 +32,28 @@ class JWTUtil {
             'email' => $email,
             'role' => $role,
             'iat' => time(),
-            'exp' => time() + (60 * 60 * 24) // 24 hours expiry
+            'exp' => time() + JWT_EXPIRY
         ]));
 
-        $signature = hash_hmac('sha256', "$header.$payload", self::$secret_key, true);
-        $signature = base64_encode($signature);
-
-        return "$header.$payload.$signature";
+        return "$header.$payload." . self::sign("$header.$payload");
     }
 
+    // The token's contents, or false when it is damaged, forged or out of date
     public static function verifyToken($token) {
-        try {
-            $parts = explode('.', $token);
-            if (count($parts) !== 3) {
-                error_log('JWT ERROR: Invalid token format');
-                return false;
-            }
-
-            list($header, $payload, $signature) = $parts;
-
-            $valid_signature = hash_hmac('sha256', "$header.$payload", self::$secret_key, true);
-            $valid_signature = base64_encode($valid_signature);
-
-            if ($signature !== $valid_signature) {
-                error_log('JWT ERROR: Invalid signature');
-                return false;
-            }
-
-            $payload = json_decode(base64_decode($payload), true);
-            
-            if (!$payload) {
-                error_log('JWT ERROR: Failed to decode payload');
-                return false;
-            }
-            
-            // Check if token has expired
-            if (isset($payload['exp']) && $payload['exp'] < time()) {
-                error_log('JWT ERROR: Token expired');
-                return false;
-            }
-
-            error_log('JWT SUCCESS: Token verified for user ' . ($payload['user_id'] ?? 'unknown'));
-            return $payload;
-        } catch (Exception $e) {
-            error_log('JWT ERROR: Exception during verification: ' . $e->getMessage());
+        $parts = explode('.', $token);
+        if (count($parts) !== 3) {
             return false;
         }
+
+        list($header, $payload, $signature) = $parts;
+        if (!hash_equals(self::sign("$header.$payload"), $signature)) {
+            return false;
+        }
+
+        $data = json_decode((string)base64_decode($payload), true);
+        if (!is_array($data) || !isset($data['user_id'], $data['exp']) || $data['exp'] < time()) {
+            return false;
+        }
+        return $data;
     }
 }

@@ -1,0 +1,18 @@
+.find { position: relative; width: 100%; }
+.find-icon { position: absolute; left: 0.95rem; top: 50%; translate: 0 -50%; pointer-events: none; }
+.find-input {
+  width: 100%; height: 2.75rem; padding: 0 1rem 0 2.6rem; border: 1px solid rgb(255 255 255 / 0.45); border-radius: var(--radius-round);
+  color: inherit; background: rgb(10 28 18 / 0.35); transition: background-color 0.2s, color 0.2s;
+}
+.find-input::placeholder { color: inherit; opacity: 0.85; }
+.find:focus-within { color: var(--leaf-900); }
+.find:focus-within .find-input { background: var(--white); }
+.find-input:focus-visible { outline-offset: 0; }
+.find-panel { position: absolute; z-index: 2; inset: calc(100% + 0.5rem) 0 auto; min-width: 20rem; padding: 0.4rem; border-radius: var(--radius-panel); color: var(--leaf-900); background: var(--white); box-shadow: 0 1.25rem 3rem rgb(10 28 18 / 0.35); }
+.find-row { display: grid; grid-template-columns: 2.4rem 1fr auto; align-items: center; gap: 0.8rem; padding: 0.4rem; border-radius: var(--radius); color: inherit; text-decoration: none; }
+.find-row:hover, .find-row:focus-visible { background: var(--mist-100); }
+.find-frame { display: block; aspect-ratio: 3 / 4; overflow: hidden; }
+.find-name { font-weight: 700; }
+.find-price { color: var(--muted); font-variant-numeric: tabular-nums; }
+.find-all { width: 100%; min-height: 2.75rem; color: var(--leaf-700); background: none; text-decoration: underline; text-underline-offset: 0.2em; }
+.find-none { padding: 0.75rem; }

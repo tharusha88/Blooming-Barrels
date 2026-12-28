@@ -1,89 +1,42 @@
-import React from 'react';
 import './AdminTable.css';
 
-const AdminTable = ({ 
-  columns = [], 
-  data = [], 
-  onEdit, 
-  onDelete, 
-  onToggleStatus,
-  loading = false,
-  className = '' 
-}) => {
-  if (loading) {
-    return (
-      <div className="admin-table-loading">
-        <p>Loading...</p>
-      </div>
-    );
-  }
-
-  if (data.length === 0) {
-    return (
-      <div className="admin-table-empty">
-        <p>No data available</p>
-      </div>
-    );
-  }
+/**
+ * A real table that turns into labelled rows when its container is narrow.
+ * columns: [{ key, title, numeric, render(row) }]. The first column names the row. `actions(row)` returns buttons.
+ * The explicit roles keep table semantics when the narrow layout changes `display`.
+ */
+export default function AdminTable({ caption, columns, rows, actions, busy = false, empty = 'Nothing here yet.' }) {
+  if (rows.length === 0) return <p className="admin-table-empty">{empty}</p>;
+  const [nameColumn, ...rest] = columns;
+  const show = (column, row) => (column.render ? column.render(row) : row[column.key]);
+  const cellClass = (column) => (column.numeric ? 'admin-cell admin-cell--number' : 'admin-cell');
 
   return (
-    <div className={`admin-table-container ${className}`}>
-      <table className="admin-table">
-        <thead>
-          <tr>
-            {columns.map((column, index) => (
-              <th key={index} className={`column-${column.key}`}>
-                {column.title}
-              </th>
+    <div className="admin-table-wrap" aria-busy={busy}>
+      <table className="admin-table" role="table">
+        <caption className="visually-hidden">{caption}</caption>
+        <thead role="rowgroup">
+          <tr role="row">
+            {columns.map((column) => (
+              <th key={column.key} scope="col" role="columnheader" className={cellClass(column)}>{column.title}</th>
             ))}
-            <th className="actions-column">Actions</th>
+            {actions && <th scope="col" role="columnheader" className="admin-cell"><span className="visually-hidden">Actions</span></th>}
           </tr>
         </thead>
-        <tbody>
-          {data.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              {columns.map((column, colIndex) => (
-                <td key={colIndex} className={`column-${column.key}`}>
-                  {column.render ? column.render(row[column.key], row) : row[column.key]}
+        <tbody role="rowgroup">
+          {rows.map((row) => (
+            <tr key={row.id} role="row">
+              <th scope="row" role="rowheader" className="admin-cell admin-cell--name">{show(nameColumn, row)}</th>
+              {rest.map((column) => (
+                <td key={column.key} role="cell" className={cellClass(column)} data-label={column.title}>
+                  <span>{show(column, row)}</span>
                 </td>
               ))}
-              <td className="actions-column">
-                <div className="action-buttons">
-                  {onEdit && (
-                    <button 
-                      className="btn btn-sm btn-primary" 
-                      onClick={() => onEdit(row)}
-                      title="Edit"
-                    >
-                      Edit
-                    </button>
-                  )}
-                  {onToggleStatus && (
-                    <button 
-                      className={`btn btn-sm ${row.is_active ? 'btn-warning' : 'btn-success'}`}
-                      onClick={() => onToggleStatus(row)}
-                      title={row.is_active ? 'Deactivate' : 'Activate'}
-                    >
-                      {row.is_active ? 'Deactivate' : 'Activate'}
-                    </button>
-                  )}
-                  {onDelete && (
-                    <button 
-                      className="btn btn-sm btn-danger" 
-                      onClick={() => onDelete(row)}
-                      title="Delete"
-                    >
-                      Delete
-                    </button>
-                  )}
-                </div>
-              </td>
+              {actions && <td role="cell" className="admin-cell admin-cell--actions"><div className="admin-row-actions">{actions(row)}</div></td>}
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   );
-};
-
-export default AdminTable;
+}

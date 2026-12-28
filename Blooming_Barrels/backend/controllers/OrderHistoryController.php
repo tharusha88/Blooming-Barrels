@@ -9,7 +9,6 @@ class OrderHistoryController {
 	}
 
 	public function getUserOrders($user_id) {
-		$orders = $this->orderHistory->getOrdersByUserId($user_id);
-		echo json_encode($orders);
+		Response::json(['success' => true, 'orders' => $this->orderHistory->getOrdersByUserId($user_id)]);
 	}
 }

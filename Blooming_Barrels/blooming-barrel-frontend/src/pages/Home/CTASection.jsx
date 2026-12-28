@@ -14,7 +14,7 @@ const CTASection = () => (
         recommendations in minutes. Start your garden transformation today.
       </p>
       <div className="cta-btn-row">
-        <a href="#ai-tool" className="cta-btn cta-btn-primary cta-btn-primary-small">
+        <a href="/design" className="cta-btn cta-btn-primary cta-btn-primary-small">
           <FaCamera className="cta-btn-icon" /> Try AI Design Tool
         </a>
         <a href="/shop" className="cta-btn cta-btn-secondary cta-btn-primary-small">

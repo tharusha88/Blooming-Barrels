@@ -1,23 +1,50 @@
 <?php
-// Route to get current user details (GET /api/user)
-$app->get('/api/user', function($request, $response) {
-    $user_id = $_SESSION['user_id'];  // Assuming user ID is stored in session
-    $controller = new UserController();
-    return $controller->getCurrentUser($user_id);
-});
+require_once __DIR__ . '/../controllers/AuthController.php';
+require_once __DIR__ . '/../controllers/UserController.php';
 
-// Route to update user details (PUT /api/user/{user_id})
-$app->put('/api/user/{user_id}', function($request, $response, $args) {
-    // Get user data from request body
-    $data = $request->getParsedBody();
-    $user_id = $args['user_id'];  // Get user_id from URL parameters
-    $controller = new UserController();
-    return $controller->updateUser($user_id, $data);
-});
+// /auth/register, /auth/login, /auth/logout, /auth/me
+function handleAuthRoute($action, $method, $db) {
+    $allowed = ['register' => 'POST', 'login' => 'POST', 'logout' => 'POST', 'me' => 'GET'];
+    if (!isset($allowed[$action])) {
+        Response::error('We could not find that page.', 404);
+    }
+    if ($method !== $allowed[$action]) {
+        methodNotAllowed();
+    }
 
-// Route to change password (PUT /api/user/password)
-$app->put('/api/user/password', function($request, $response) {
-    $data = $request->getParsedBody();
-    $user_id = $_SESSION['user_id'];  // Assuming user_id is stored in session
-    return (new UserController())->changePassword($user_id, $data['old_password'], $data['new_password']);
-});
+    $authController = new AuthController($db);
+    switch ($action) {
+        case 'register':
+            $authController->register();
+            break;
+        case 'login':
+            $authController->login();
+            break;
+        case 'logout':
+            $authController->logout();
+            break;
+        case 'me':
+            $authController->getCurrentUser();
+            break;
+    }
+}
+
+// GET and PUT /api/user, PUT /api/user/profile (the same as PUT /api/user), PUT /api/user/password
+function handleUserRoute($parts, $method, $db) {
+    $action = $parts[0] ?? '';
+    if (!in_array($action, ['', 'profile', 'password'], true)) {
+        Response::error('We could not find that page.', 404);
+    }
+
+    $user = requireAuth();
+    $userController = new UserController($db);
+    if ($method === 'GET' && $action !== 'password') {
+        $userController->getCurrentUser($user['id']);
+    } elseif ($method === 'PUT' && $action === 'password') {
+        $userController->changePassword($user['id'], getJsonInput());
+    } elseif ($method === 'PUT') {
+        $userController->updateUser($user['id'], getJsonInput());
+    } else {
+        methodNotAllowed();
+    }
+}

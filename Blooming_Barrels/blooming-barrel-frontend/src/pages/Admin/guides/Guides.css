@@ -1,0 +1,3 @@
+.guide-editor { max-width: 52rem; }
+.guide-back { display: inline-block; margin-bottom: 0.75rem; }
+.guide-content { min-height: 24rem; line-height: 1.55; resize: vertical; }

@@ -1,0 +1,12 @@
+.admin-dialog {
+  width: min(34rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 1.5rem;
+  border: 0; border-radius: var(--radius-panel); overflow-y: auto;
+  font-size: var(--text-sm); color: var(--leaf-900); background: var(--white);
+}
+.admin-dialog--wide { width: min(46rem, calc(100vw - 2rem)); }
+.admin-dialog::backdrop { background: rgb(20 48 31 / 0.6); }
+.admin-dialog-title { margin-bottom: 1rem; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.admin-dialog-text { margin-bottom: 1.25rem; }
+.bb-btn.admin-delete { color: var(--white); background: var(--danger); }
+.bb-btn.admin-delete:hover { background: #8a2818; }
+body:has(.admin-dialog[open]) { overflow: hidden; }

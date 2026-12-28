@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../utils/helpers.php';
 
 class Article {
     private $conn;
@@ -9,84 +9,108 @@ class Article {
         $this->conn = $db;
     }
 
-    // ✅ Create Article
-    public function create($data) {
+    private function selectSql() {
+        return "SELECT a.*, c.name AS category_name, " . displayNameSql('u') . " AS author,
+                       COALESCE(a.published_at, a.publish_date, a.created_at) AS shown_date
+                FROM " . $this->table . " a
+                LEFT JOIN article_categories c ON a.category_id = c.id
+                LEFT JOIN users u ON a.author_id = u.id";
+    }
+
+    private function format($row) {
+        $text = strip_tags(str_replace('<', ' <', (string)$row['content']));
+        $words = preg_split('/\s+/', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+        return [
+            'id' => (int)$row['id'],
+            'title' => $row['title'],
+            'excerpt' => $row['excerpt'],
+            'featured_image' => pictureUrl($row['featured_image']),
+            'category_id' => $row['category_id'] === null ? null : (int)$row['category_id'],
+            'category_name' => $row['category_name'],
+            'author' => $row['author'],
+            'author_id' => (int)$row['author_id'],
+            'status' => $row['status'],
+            'published_at' => $row['shown_date'],
+            'created_at' => $row['created_at'],
+            'updated_at' => $row['updated_at'],
+            'read_time' => max(1, (int)ceil(count($words) / 200)), // minutes, at 200 words a minute
+            'views_count' => (int)$row['views_count'],
+            'rating_average' => (float)$row['rating_average'],
+            'rating_count' => (int)$row['rating_count']
+        ];
+    }
+
+    // Articles without their content, newest first. Drafts only when asked for.
+    public function readAll($with_drafts = false) {
+        $query = $this->selectSql()
+            . ($with_drafts ? "" : " WHERE a.status = 'published'")
+            . " ORDER BY shown_date DESC, a.id DESC";
+        $stmt = $this->conn->prepare($query);
+        $stmt->execute();
+        return array_map([$this, 'format'], $stmt->fetchAll(PDO::FETCH_ASSOC));
+    }
+
+    // One article with its content, or null
+    public function readOne($id) {
+        $stmt = $this->conn->prepare($this->selectSql() . " WHERE a.id = ?");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->format($row) + ['content' => $row['content']] : null;
+    }
+
+    // Counting a reader is not a change to the article, so its date stays
+    public function countView($id) {
+        $this->conn->prepare("UPDATE articles SET views_count = views_count + 1, updated_at = updated_at WHERE id = ?")->execute([$id]);
+    }
+
+    public function categoryExists($id) {
+        $stmt = $this->conn->prepare("SELECT id FROM article_categories WHERE id = ?");
+        $stmt->execute([$id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC) !== false;
+    }
+
+    // Create Article. Returns the new id.
+    public function create($data, $author_id) {
         $query = "INSERT INTO " . $this->table . " 
-                  (title, content, excerpt, author_id, category_id, status, featured_image, publish_date, created_at, updated_at, views_count, rating_average, rating_count, published_at) 
-                  VALUES (:title, :content, :excerpt, :author_id, :category_id, :status, :featured_image, :publish_date, :created_at, :updated_at, :views_count, :rating_average, :rating_count, :published_at)";
-
+                  (title, content, excerpt, author_id, category_id, status, featured_image, published_at) 
+                  VALUES (?, ?, ?, ?, ?, ?, ?, IF(?, NOW(), NULL))";
         $stmt = $this->conn->prepare($query);
-
-        return $stmt->execute([
-            ':title' => $data['title'],
-            ':content' => $data['content'],
-            ':excerpt' => $data['excerpt'] ?? '',
-            ':author_id' => $data['author_id'],
-            ':category_id' => $data['category_id'] ?? 1,
-            ':status' => $data['status'] ?? 'draft',
-            ':featured_image' => $data['featured_image'] ?? '',
-            ':publish_date' => $data['publish_date'] ?? null,
-            ':created_at' => date('Y-m-d H:i:s'),
-            ':updated_at' => date('Y-m-d H:i:s'),
-            ':views_count' => 0,
-            ':rating_average' => 0.00,
-            ':rating_count' => 0,
-            ':published_at' => $data['published_at'] ?? null
+        $stmt->execute([
+            $data['title'],
+            $data['content'],
+            $data['excerpt'],
+            $author_id,
+            $data['category_id'],
+            $data['status'],
+            $data['featured_image'],
+            $data['status'] === 'published' ? 1 : 0
         ]);
+        return (int)$this->conn->lastInsertId();
     }
 
-    // Read all articles with category name
-public function readAll() {
-    $query = "SELECT a.*, c.name AS category_name 
-              FROM " . $this->table . " a
-              LEFT JOIN article_categories c ON a.category_id = c.id
-              ORDER BY a.created_at DESC";
-    $stmt = $this->conn->prepare($query);
-    $stmt->execute();
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
-}
-    // Read single article with category name
-public function readOne($id) {
-    $query = "SELECT a.*, c.name AS category_name
-              FROM " . $this->table . " a
-              LEFT JOIN article_categories c ON a.category_id = c.id
-              WHERE a.id = :id LIMIT 1";
-    $stmt = $this->conn->prepare($query);
-    $stmt->execute([':id' => $id]);
-    return $stmt->fetch(PDO::FETCH_ASSOC);
-}
-
-    // ✅ Update article
-    public function update($id, $data) {
+    // Update article. $now_published is true when a draft is going live: it gets today's date,
+    // unless it was published before. Editing a live article keeps its date.
+    public function update($id, $data, $now_published) {
         $query = "UPDATE " . $this->table . " 
-                  SET title=:title, content=:content, excerpt=:excerpt, category_id=:category_id, 
-                      status=:status, featured_image=:featured_image, publish_date=:publish_date, 
-                      updated_at=:updated_at, views_count=:views_count, rating_average=:rating_average, rating_count=:rating_count, published_at=:published_at 
-                  WHERE id=:id";
-
+                  SET title = ?, content = ?, excerpt = ?, category_id = ?, status = ?, featured_image = ?,
+                      published_at = IF(?, COALESCE(published_at, NOW()), published_at)
+                  WHERE id = ?";
         $stmt = $this->conn->prepare($query);
-
         return $stmt->execute([
-            ':id' => $id,
-            ':title' => $data['title'],
-            ':content' => $data['content'],
-            ':excerpt' => $data['excerpt'] ?? '',
-            ':category_id' => $data['category_id'] ?? 1,
-            ':status' => $data['status'] ?? 'draft',
-            ':featured_image' => $data['featured_image'] ?? '',
-            ':publish_date' => $data['publish_date'] ?? null,
-            ':updated_at' => date('Y-m-d H:i:s'),
-            ':views_count' => $data['views_count'] ?? 0,
-            ':rating_average' => $data['rating_average'] ?? 0.00,
-            ':rating_count' => $data['rating_count'] ?? 0,
-            ':published_at' => $data['published_at'] ?? null
+            $data['title'],
+            $data['content'],
+            $data['excerpt'],
+            $data['category_id'],
+            $data['status'],
+            $data['featured_image'],
+            $now_published ? 1 : 0,
+            $id
         ]);
     }
 
-    // ✅ Delete article
+    // Delete article
     public function delete($id) {
-        $query = "DELETE FROM " . $this->table . " WHERE id=:id";
-        $stmt = $this->conn->prepare($query);
-        return $stmt->execute([':id' => $id]);
+        $stmt = $this->conn->prepare("DELETE FROM " . $this->table . " WHERE id = ?");
+        return $stmt->execute([$id]);
     }
 }

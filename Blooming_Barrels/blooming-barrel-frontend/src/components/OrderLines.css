@@ -1,0 +1,6 @@
+.line { display: grid; grid-template-columns: 6rem 1fr auto; gap: 1.25rem; padding-block: 1.1rem; border-bottom: 1px solid var(--border); }
+.line-frame { aspect-ratio: 3 / 4; overflow: hidden; background: var(--mist-100); }
+.line-name { font-size: var(--text-lg); font-weight: 700; line-height: 1.2; }
+.line-each { color: var(--muted); font-variant-numeric: lining-nums tabular-nums; }
+.line-total { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: lining-nums tabular-nums; }
+@media (max-width: 30rem) { .line { grid-template-columns: 4.5rem 1fr; } .line-total { grid-column: 2; text-align: left; } }

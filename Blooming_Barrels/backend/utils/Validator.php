@@ -3,52 +3,53 @@
 class Validator {
     private $errors = [];
 
+    // 'first_name' becomes 'First name'
+    private function label($field_name) {
+        return ucfirst(str_replace('_', ' ', $field_name));
+    }
+
+    // Characters, not bytes, so names in any alphabet are counted fairly
+    private function length($value) {
+        $value = trim((string)$value);
+        $count = preg_match_all('/./su', $value);
+        return $count === false ? strlen($value) : $count;
+    }
+
     public function validateEmail($email, $field_name = 'email') {
         if (empty($email)) {
-            $this->errors[$field_name] = ucfirst($field_name) . ' is required';
+            $this->errors[$field_name] = $this->label($field_name) . ' is required.';
         } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            $this->errors[$field_name] = 'Invalid email format';
+            $this->errors[$field_name] = 'Enter an email address like name@example.com.';
         }
         return $this;
     }
 
     public function validatePassword($password, $field_name = 'password') {
         if (empty($password)) {
-            $this->errors[$field_name] = ucfirst($field_name) . ' is required';
+            $this->errors[$field_name] = $this->label($field_name) . ' is required.';
         } elseif (strlen($password) < PASSWORD_MIN_LENGTH) {
-            $this->errors[$field_name] = ucfirst($field_name) . ' must be at least ' . PASSWORD_MIN_LENGTH . ' characters';
+            $this->errors[$field_name] = $this->label($field_name) . ' must be at least ' . PASSWORD_MIN_LENGTH . ' characters.';
         }
         return $this;
     }
 
     public function validateRequired($value, $field_name) {
-        if (empty(trim($value))) {
-            $this->errors[$field_name] = ucfirst($field_name) . ' is required';
+        if (trim((string)$value) === '') {
+            $this->errors[$field_name] = $this->label($field_name) . ' is required.';
         }
         return $this;
     }
 
     public function validateMinLength($value, $min_length, $field_name) {
-        if (strlen(trim($value)) < $min_length) {
-            $this->errors[$field_name] = ucfirst($field_name) . " must be at least {$min_length} characters";
+        if ($this->length($value) < $min_length) {
+            $this->errors[$field_name] = $this->label($field_name) . " must be at least {$min_length} characters.";
         }
         return $this;
     }
 
     public function validateMaxLength($value, $max_length, $field_name) {
-        if (strlen(trim($value)) > $max_length) {
-            $this->errors[$field_name] = ucfirst($field_name) . " must not exceed {$max_length} characters";
-        }
-        return $this;
-    }
-
-    public function validatePhone($phone, $field_name = 'phone') {
-        if (!empty($phone)) {
-            // Remove all non-numeric characters
-            $cleanPhone = preg_replace('/[^0-9]/', '', $phone);
-            if (strlen($cleanPhone) < 10) {
-                $this->errors[$field_name] = 'Phone number must be at least 10 digits';
-            }
+        if ($this->length($value) > $max_length) {
+            $this->errors[$field_name] = $this->label($field_name) . " must be {$max_length} characters or fewer.";
         }
         return $this;
     }
@@ -57,7 +58,7 @@ class Validator {
         if (!empty($date)) {
             $d = DateTime::createFromFormat('Y-m-d', $date);
             if (!$d || $d->format('Y-m-d') !== $date) {
-                $this->errors[$field_name] = 'Invalid date format. Use YYYY-MM-DD';
+                $this->errors[$field_name] = $this->label($field_name) . ' must be a real date written as YYYY-MM-DD.';
             }
         }
         return $this;

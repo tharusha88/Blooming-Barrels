@@ -1,53 +1,22 @@
-import React from 'react';
-import { FaSearch } from 'react-icons/fa';
+import { useEffect, useId, useRef } from 'react';
 import './SearchBar.css';
 
-const SearchBar = ({ 
-  value = '', 
-  onChange, 
-  placeholder = 'Search...', 
-  className = '',
-  onClear
-}) => {
-  const handleChange = (e) => {
-    if (onChange) {
-      onChange(e.target.value);
-    }
-  };
+/** Search as you type. `onSearch` runs once typing pauses for `delay` milliseconds. */
+export default function SearchBar({ label, onSearch, delay = 0 }) {
+  const id = useId();
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
-  const handleClear = () => {
-    if (onClear) {
-      onClear();
-    }
-    if (onChange) {
-      onChange('');
-    }
+  const onChange = (event) => {
+    const words = event.target.value.trim();
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => onSearch(words), delay);
   };
 
   return (
-    <div className={`search-bar ${className}`}>
-      <div className="search-input-container">
-        <FaSearch className="search-icon" />
-        <input
-          type="text"
-          value={value}
-          onChange={handleChange}
-          placeholder={placeholder}
-          className="search-input"
-        />
-        {value && (
-          <button 
-            type="button" 
-            className="clear-button"
-            onClick={handleClear}
-            title="Clear search"
-          >
-            ×
-          </button>
-        )}
-      </div>
+    <div className="bb-field admin-search">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type="search" className="bb-input" autoComplete="off" onChange={onChange} />
     </div>
   );
-};
-
-export default SearchBar;
+}

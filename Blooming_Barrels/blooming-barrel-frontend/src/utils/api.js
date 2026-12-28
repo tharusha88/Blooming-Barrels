@@ -1,373 +1,128 @@
-// Define the base URL for your API
-const API_BASE_URL = 'http://localhost:8000';  // Replace with your actual backend URL (or use environment variable for production)
+import { getStoredToken } from './jwt';
 
-import { getStoredToken } from './jwt';  // This import works because we're already in the utils directory
+// Set VITE_API_URL to point the site at a different backend.
+export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+export const OFFLINE_MESSAGE = import.meta.env.DEV
+  ? `The backend at ${API_BASE_URL} is not answering. Start it, then try again.`
+  : 'We could not reach Blooming Barrels. Check your connection, then try again.';
 
-// General API Helper function
-const apiCall = async (endpoint, options = {}) => {
-  const url = `${API_BASE_URL}${endpoint}`;
-  
-  // Get the current token
+const readJson = async (response) => {
+  const text = await response.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('The server sent a reply this page could not read.');
+  }
+};
+
+/** Calls the backend. Throws an Error carrying `status`, or `offline` when the server cannot be reached. */
+export const apiCall = async (endpoint, { headers, ...options } = {}) => {
   const token = getStoredToken();
-  
-  const config = {
-    credentials: 'include', // Important for session cookies
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    ...options,
-  };
-  
-  // Always include Authorization header if we have a token
-  if (token) {
-    config.headers['Authorization'] = `Bearer ${token}`;
-  }
-
+  const isForm = options.body instanceof FormData;
+  let response;
   try {
-    const response = await fetch(url, config);
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Request failed');
-    }
-
-    return data;
-  } catch (error) {
-    console.error('API Error:', error);
-    throw error;
-  }
-};
-
-// **Cart API** - Generalized function for adding/updating/removing from cart
-const cartApi = async (method, product_id, quantity = 1) => {
-  try {
-    const data = await apiCall(`/api/cart${product_id ? `/${product_id}` : ''}`, {
-      method,
-      body: JSON.stringify({ product_id, quantity }),
-    });
-    return { success: true, cart: data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Cart API calls (using the generalized cartApi function)
-export const getCart = async () => {
-  try {
-    const data = await apiCall('/api/cart');
-    // If backend returns {items: [...]}, wrap as { cart: { items: [...] } }
-    if (Array.isArray(data.items)) {
-      return { success: true, cart: { items: data.items } };
-    }
-    // If backend returns array directly
-    if (Array.isArray(data)) {
-      return { success: true, cart: data };
-    }
-    // Fallback: return as-is
-    return { success: true, cart: data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-export const addToCart = async (product_id, quantity = 1) => {
-  return await cartApi('POST', product_id, quantity);
-};
-
-export const updateCartItem = async (product_id, quantity) => {
-  return await cartApi('PUT', product_id, quantity);
-};
-
-export const removeFromCart = async (product_id) => {
-  return await cartApi('DELETE', product_id);
-};
-
-// **User API** - For updating own profile
-export const updateOwnProfile = async (userData) => {
-  try {
-    const data = await apiCall('/api/user', {
-      method: 'PUT',
-      body: JSON.stringify(userData),
-    });
-    return { success: true, user: data.user };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// **Authentication API**
-export const login = async (email, password) => {
-  try {
-    const data = await apiCall('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ email, password }),
-    });
-
-    const user = data.user;
-    if (user) {
-      if (typeof user.role === 'string') {
-        user.role = {
-          id: user.role_id || 2,
-          name: user.role.toLowerCase().replace(/\s+/g, '_'),
-        };
-      }
-      user.role_name = user.role_name || (user.role ? user.role.name : 'user');
-    }
-
-    if (!data.token) {
-      throw new Error('No authentication token received from server');
-    }
-    
-    return {
-      success: true,
-      user: user,
-      token: data.token,
-    };
-  } catch (error) {
-    return {
-      success: false,
-      error: error.message || 'Failed to login. Please check your credentials.',
-    };
-  }
-};
-
-// Register User
-export const register = async (userData) => {
-  try {
-    const data = await apiCall('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(userData),
-    });
-    return { success: true, user: data.user };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Logout
-export const logout = async () => {
-  try {
-    await apiCall('/auth/logout', { method: 'POST' });
-    return { success: true };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Get Current User Data (for Profile)
-export const getCurrentUser = async () => {
-  try {
-    const data = await apiCall('/api/user');
-    return { success: true, user: data.user };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Change Password
-export const changePassword = async (old_password, new_password) => {
-  try {
-    const data = await apiCall('/api/user/password', {
-      method: 'PUT',
-      body: JSON.stringify({ old_password, new_password }),
-    });
-    return { success: data.success };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Admin APIs for User and Role Management
-export const getAdminStats = async () => {
-  try {
-    const data = await apiCall('/admin/stats');
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Fetch Users
-export const getUsers = async (options = {}) => {
-  try {
-    const { page = 1, perPage = 10, search = '' } = options;
-    const params = new URLSearchParams({ page: page.toString(), limit: perPage.toString(), search });
-    const data = await apiCall(`/admin/users?${params}`);
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Update User (Admin)
-export const updateUser = async (userId, userData) => {
-  try {
-    const data = await apiCall(`/admin/user/${userId}`, {
-      method: 'PUT',
-      body: JSON.stringify(userData),
-    });
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Delete User (Admin)
-export const deleteUser = async (userId) => {
-  try {
-    const data = await apiCall(`/admin/user/${userId}`, { method: 'DELETE' });
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Role Management API
-export const getRoles = async () => {
-  try {
-    const data = await apiCall('/admin/roles');
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Create Role (Admin)
-export const createRole = async (roleData) => {
-  try {
-    const data = await apiCall('/admin/roles', {
-      method: 'POST',
-      body: JSON.stringify(roleData),
-    });
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Update Role (Admin)
-export const updateRole = async (roleId, roleData) => {
-  try {
-    const data = await apiCall(`/admin/roles/${roleId}`, {
-      method: 'PUT',
-      body: JSON.stringify(roleData),
-    });
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Delete Role (Admin)
-export const deleteRole = async (roleId) => {
-  try {
-    const data = await apiCall(`/admin/roles/${roleId}`, { method: 'DELETE' });
-    return { success: true, data: data.data };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-// Design Templates
-export const getDesignTemplates = async () => {
-  try {
-    const data = await apiCall('/api/design-templates');
-    return { success: true, templates: data.templates || [] };
-  } catch (error) {
-    return { success: false, error: error.message };
-  }
-};
-
-export const uploadGardenPhoto = async (formData) => {
-  try {
-    const url = `${API_BASE_URL}/api/design-ai/upload`;
-    const token = getStoredToken();
-    
-    console.log('Sending request to:', url);
-    console.log('Request headers:', {
-      'Authorization': token ? '***token-present***' : 'no-token',
-      'Content-Type': 'multipart/form-data',
-      'X-Requested-With': 'XMLHttpRequest'
-    });
-
-    const headers = new Headers();
-    if (token) {
-      headers.append('Authorization', `Bearer ${token}`);
-    }
-    // Don't set Content-Type header - let the browser set it with the correct boundary
-    
-    const options = {
-      method: 'POST',
-      body: formData,
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
       credentials: 'include',
-      headers: headers,
-      mode: 'cors',
-      cache: 'no-store',
-      redirect: 'follow',
-      referrerPolicy: 'no-referrer-when-downgrade'
-    };
-
-    console.log('Sending fetch with options:', {
       ...options,
-      body: '[FormData]',
-      headers: Object.fromEntries(headers.entries())
+      headers: {
+        ...(isForm ? {} : { 'Content-Type': 'application/json' }),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
     });
-
-    const response = await fetch(url, options);
-    
-    console.log('Upload response status:', response.status, response.statusText);
-    
-    // Clone the response before reading it
-    const responseClone = response.clone();
-    
-    try {
-      // First try to parse as JSON
-      const responseData = await response.json();
-      console.log('Upload response data:', responseData);
-      
-      if (!response.ok) {
-        console.error('Upload failed with status:', response.status);
-        console.error('Error details:', responseData);
-        throw new Error(responseData.error || responseData.message || `Server error: ${response.status}`);
-      }
-      
-      return responseData;
-    } catch (jsonError) {
-      console.error('Error parsing JSON response, trying as text:', jsonError);
-      
-      // If JSON parsing fails, try to read as text
-      try {
-        const text = await responseClone.text();
-        console.error('Raw response text:', text);
-        
-        if (!response.ok) {
-          throw new Error(`Server error (${response.status}): ${text.substring(0, 200)}`);
-        }
-        
-        // If we got here, the response was successful but not valid JSON
-        return { success: true, message: text };
-      } catch (textError) {
-        console.error('Error reading response as text:', textError);
-        throw new Error('Failed to process server response');
-      }
-    }
-  } catch (error) {
-    console.error('Upload error details:', {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-      ...(error.response && { response: error.response })
-    });
-    throw error; // Re-throw the original error
+  } catch {
+    throw Object.assign(new Error(OFFLINE_MESSAGE), { offline: true });
   }
+  const data = await readJson(response);
+  if (!response.ok || data?.success === false) {
+    const message = data?.error || data?.message || `Request failed (${response.status})`;
+    throw Object.assign(new Error(message), { status: response.status });
+  }
+  return data;
 };
 
-export const getAiTemplateSuggestions = async (notes = '', uploadId = '') => {
+// Turns a call into { success, ...picked } or { success: false, error, status, offline }.
+export const attempt = async (request, pick = () => ({})) => {
+  try {
+    return { success: true, ...pick(await request()) };
+  } catch (error) {
+    return { success: false, error: error.message, status: error.status, offline: Boolean(error.offline) };
+  }
+};
+export const send = (method, body) => ({ method, body: JSON.stringify(body) });
+const pickData = (data) => ({ data: data.data });
+
+/* ---------- Products ---------- */
+export const getProducts = (page = 1, limit = 10) =>
+  attempt(() => apiCall(`/api/products?page=${page}&limit=${limit}`), (d) => ({ products: d.products || [], totalPages: d.totalPages || 1 }));
+export const getProduct = (id) => attempt(() => apiCall(`/api/products/${id}`), (d) => ({ product: d.product }));
+
+/* ---------- Cart: every call returns { cart: { items } } ---------- */
+const pickCart = (d) => ({ cart: { items: Array.isArray(d) ? d : d.items || [] } });
+export const getCart = () => attempt(() => apiCall('/api/cart'), pickCart);
+export const addToCart = (product_id, quantity = 1) =>
+  attempt(() => apiCall('/api/cart', send('POST', { product_id, quantity })), pickCart);
+export const updateCartItem = (product_id, quantity) =>
+  attempt(() => apiCall('/api/cart', send('PUT', { product_id, quantity })), pickCart);
+export const removeFromCart = (product_id) =>
+  attempt(() => apiCall(`/api/cart/${product_id}`, { method: 'DELETE' }), pickCart);
+
+/* ---------- Orders ---------- */
+export const placeOrder = (order) => attempt(() => apiCall('/api/checkout', send('POST', order)), (d) => ({ order_id: d.order_id, total: d.total }));
+export const getOrders = (userId) => attempt(() => apiCall(`/api/users/${userId}/orders`), (d) => ({ orders: Array.isArray(d) ? d : d.orders || [] }));
+
+/* ---------- Account ---------- */
+// Pages expect role as { id, name: 'garden_expert' }.
+const normaliseUser = (user) => {
+  if (!user) return user;
+  const name = typeof user.role === 'string' ? user.role : user.role?.name || user.role_name || 'user';
+  const role = { id: user.role?.id ?? user.role_id, name: name.toLowerCase().replace(/\s+/g, '_') };
+  return { ...user, role, role_name: user.role_name || name };
+};
+const pickSession = (d) => {
+  if (!d.token) throw new Error('The server signed you in without a token. Try again.');
+  return { user: normaliseUser(d.user), token: d.token };
+};
+export const login = (email, password) => attempt(() => apiCall('/auth/login', send('POST', { email, password })), pickSession);
+export const register = (userData) => attempt(() => apiCall('/auth/register', send('POST', userData)), pickSession);
+export const logout = () => attempt(() => apiCall('/auth/logout', { method: 'POST' }), () => ({}));
+export const getCurrentUser = () => attempt(() => apiCall('/api/user'), (d) => ({ user: normaliseUser(d.user) }));
+export const updateOwnProfile = (userData) => attempt(() => apiCall('/api/user', send('PUT', userData)), (d) => ({ user: normaliseUser(d.user) }));
+export const changePassword = (old_password, new_password) =>
+  attempt(() => apiCall('/api/user/password', send('PUT', { old_password, new_password })), () => ({}));
+
+/* ---------- Articles ---------- */
+export const getArticles = () => attempt(() => apiCall('/api/articles'), (d) => ({ articles: Array.isArray(d) ? d : d.articles || [] }));
+export const getArticle = (id) => attempt(() => apiCall(`/api/articles/${id}`), (d) => ({ article: d.article || d }));
+export const getArticleCategories = () =>
+  attempt(() => apiCall('/api/article_categories'), (d) => ({ categories: Array.isArray(d) ? d : d.categories || [] }));
+export const getComments = (articleId) =>
+  attempt(() => apiCall(`/api/article/${articleId}/comments`), (d) => ({ comments: Array.isArray(d) ? d : d.comments || [] }));
+export const addComment = (articleId, content, parent_id = null) =>
+  attempt(() => apiCall(`/api/article/${articleId}/comments`, send('POST', { article_id: articleId, content, parent_id })), (d) => ({ comment: d.comment || d }));
+
+/* ---------- Admin ---------- */
+export const getAdminStats = () => attempt(() => apiCall('/admin/stats'), pickData);
+export const getRecentActivity = () => attempt(() => apiCall('/admin/activity'), pickData);
+export const getUsers = ({ page = 1, perPage = 10, search = '' } = {}) =>
+  attempt(() => apiCall(`/admin/users?${new URLSearchParams({ page, limit: perPage, search })}`), pickData);
+export const createUser = (userData) => attempt(() => apiCall('/admin/users', send('POST', userData)), pickData);
+export const updateUser = (id, userData) => attempt(() => apiCall(`/admin/user/${id}`, send('PUT', userData)), pickData);
+export const deleteUser = (id) => attempt(() => apiCall(`/admin/user/${id}`, { method: 'DELETE' }), pickData);
+export const getRoles = () => attempt(() => apiCall('/admin/roles'), pickData);
+export const getPermissions = () => attempt(() => apiCall('/admin/permissions'), pickData);
+export const createRole = (roleData) => attempt(() => apiCall('/admin/roles', send('POST', roleData)), pickData);
+export const updateRole = (id, roleData) => attempt(() => apiCall(`/admin/roles/${id}`, send('PUT', roleData)), pickData);
+export const deleteRole = (id) => attempt(() => apiCall(`/admin/roles/${id}`, { method: 'DELETE' }), pickData);
+
+/* ---------- Garden design ---------- */
+export const getDesignTemplates = () => attempt(() => apiCall('/api/design-templates'), (d) => ({ templates: d.templates || [] }));
+export const uploadGardenPhoto = (formData) => attempt(() => apiCall('/api/design-ai/upload', { method: 'POST', body: formData }), (d) => ({ upload: d.upload }));
+export const getAiTemplateSuggestions = (notes = '', uploadId = '') => {
   const params = new URLSearchParams();
   if (notes) params.set('notes', notes);
   if (uploadId) params.set('upload_id', uploadId);
-  const data = await apiCall(`/api/design-ai/suggest?${params.toString()}`);
-  return { success: true, templates: data.templates || [] };
+  return attempt(() => apiCall(`/api/design-ai/suggest?${params}`), (d) => ({ templates: d.templates || [] }));
 };
-
+export const bookService = (request) => attempt(() => apiCall('/api/booking', send('POST', request)), (d) => ({ request_id: d.request_id ?? d.id }));

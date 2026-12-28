@@ -1,73 +1,30 @@
-import React, { useState } from 'react';
-import { updateUser } from '../utils/api'; // Import API function for updating user data
+import { toast } from 'react-toastify';
+import useFormSubmit from '../hooks/useFormSubmit';
+import { updateOwnProfile } from '../utils/api';
+import AdminField from './Admin/components/AdminField';
+import FormActions from './Admin/components/FormActions';
 
-const EditProfile = ({ user, setUser, setView }) => {
-  const [formData, setFormData] = useState({
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-  });
-
-  const [error, setError] = useState(null);
-
-  // Handle input field changes
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-  };
-
-  // Handle form submission to update user data
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const { success, error } = await updateUser(user.id, formData);
-    if (success) {
-      setUser(formData);  // Update user data in the parent component (AccountOverview)
-      setView('overview');  // Switch back to the Account Overview page
-    } else {
-      setError(error);  // Handle errors
-    }
-  };
+/** Changes the signed-in person's own details. The email is their sign-in name, so it is shown but not changed. */
+export default function EditProfile({ user, onSaved, onCancel }) {
+  const form = useFormSubmit(
+    (values) => updateOwnProfile({ ...values, date_of_birth: values.date_of_birth || null }),
+    (result) => {
+      toast.success('Your details are saved');
+      onSaved(result.user);
+    },
+  );
 
   return (
-    <div className="edit-profile">
-      <h2>Edit Profile</h2>
-      {error && <div className="error">{error}</div>}
-      <form onSubmit={handleSubmit}>
-        <div>
-          <label>Name:</label>
-          <input
-            type="text"
-            name="name"
-            value={formData.name}
-            onChange={handleChange}
-          />
-        </div>
-        <div>
-          <label>Email:</label>
-          <input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleChange}
-          />
-        </div>
-        <div>
-          <label>Phone:</label>
-          <input
-            type="tel"
-            name="phone"
-            value={formData.phone}
-            onChange={handleChange}
-          />
-        </div>
-        <button type="submit">Save Changes</button>
-        <button type="button" onClick={() => setView('overview')}>Cancel</button>
-      </form>
-    </div>
+    <form className="admin-form" onSubmit={form.onSubmit}>
+      <div className="admin-fields">
+        <AdminField label="First name" name="first_name" defaultValue={user.first_name || ''} autoComplete="given-name" maxLength={100} autoFocus required />
+        <AdminField label="Last name" name="last_name" defaultValue={user.last_name || ''} autoComplete="family-name" maxLength={100} required />
+        <AdminField label="Phone (optional)" name="phone" type="tel" defaultValue={user.phone || ''} autoComplete="tel" maxLength={20} />
+        <AdminField label="Date of birth (optional)" name="date_of_birth" type="date" defaultValue={(user.date_of_birth || '').slice(0, 10)} autoComplete="bday" />
+        <AdminField label="Address (optional)" name="address" as="textarea" rows={2} defaultValue={user.address || ''} autoComplete="street-address" full />
+        <AdminField label="Email" type="email" defaultValue={user.email || ''} readOnly full hint="You sign in with this address, so it cannot be changed here." />
+      </div>
+      <FormActions error={form.error} saving={form.saving} label="Save changes" onCancel={onCancel} />
+    </form>
   );
-};
-
-export default EditProfile;
+}

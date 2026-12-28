@@ -1,0 +1,4 @@
+# The secret that signs sign-in tokens. Never share it.
+/config/.jwt_secret
+# Written while the server runs
+/logs/*

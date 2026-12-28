@@ -1,0 +1,11 @@
+/* One joined control, with green marking the choice. */
+.admin-views { display: flex; flex-wrap: wrap; width: fit-content; max-width: 100%; margin-bottom: 1rem; overflow: clip; border: 1px solid var(--border); border-radius: var(--radius); }
+.admin-view {
+  display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.4rem 1rem;
+  border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--border); font-weight: 700; color: var(--leaf-900); background: var(--white);
+}
+.admin-view:hover { background: var(--mist-100); }
+.admin-view[aria-pressed='true'] { color: var(--white); background: var(--leaf-700); }
+.admin-view:focus-visible { outline-offset: -4px; }
+.admin-view[aria-pressed='true']:focus-visible { outline-color: var(--marigold); }
+.admin-view-count { font-weight: 400; font-variant-numeric: lining-nums tabular-nums; }

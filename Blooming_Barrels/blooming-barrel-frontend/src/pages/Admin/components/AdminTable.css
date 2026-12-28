@@ -1,127 +1,38 @@
-/* AdminTable.css */
-.admin-table-container {
-  overflow-x: auto;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
+/* Between the full and the narrow layout a wide table scrolls sideways. The padding leaves room for focus rings. */
+.admin-table-wrap { container-type: inline-size; overflow-x: auto; margin: -6px; padding: 6px; }
+.admin-table-wrap[aria-busy='true'] { opacity: 0.6; }
+.admin-table { width: 100%; border-collapse: collapse; line-height: 1.35; font-variant-numeric: lining-nums tabular-nums; }
+.admin-table thead { background: var(--mist-100); }
+.admin-table .admin-cell { padding: 0.6rem 0.75rem; text-align: left; vertical-align: middle; overflow-wrap: anywhere; }
+.admin-table thead .admin-cell { font-weight: 700; white-space: nowrap; overflow-wrap: normal; }
+.admin-table tbody tr { border-bottom: 1px solid var(--border); }
+.admin-table tbody tr:hover { background: #f6faf7; }
+.admin-table .admin-cell--name { min-width: 11rem; font-weight: 700; }
+.admin-table .admin-cell--number { text-align: right; white-space: nowrap; }
+.admin-table .admin-cell--actions { width: 1%; }
+.admin-table-empty { padding: 1rem 0; color: var(--muted); }
+.admin-cell-note { display: block; font-size: var(--text-sm); font-weight: 400; color: var(--muted); }
 
-.admin-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 0;
+.admin-row-actions { display: flex; justify-content: flex-end; gap: 0.4rem; }
+.admin-act {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; padding: 0.3rem 0.8rem;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  font-size: var(--text-sm); font-weight: 700; white-space: nowrap; text-decoration: none;
+  color: var(--leaf-700); background: var(--white); cursor: pointer;
 }
+.admin-act:hover:not(:disabled) { border-color: var(--leaf-700); background: var(--mist-100); }
+.admin-act--danger { color: var(--danger); }
+.admin-act--danger:hover:not(:disabled) { border-color: var(--danger); background: var(--danger-soft); }
 
-.admin-table th,
-.admin-table td {
-  padding: 12px 16px;
-  text-align: left;
-  border-bottom: 1px solid #e5e5e5;
-}
-
-.admin-table th {
-  background: #f8f9fa;
-  font-weight: 600;
-  color: #333;
-  font-size: 14px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.admin-table td {
-  color: #666;
-  font-size: 14px;
-}
-
-.admin-table tbody tr:hover {
-  background: #f8f9fa;
-}
-
-.actions-column {
-  width: 200px;
-  white-space: nowrap;
-}
-
-.action-buttons {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.btn {
-  padding: 6px 12px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  display: inline-block;
-  transition: all 0.2s ease;
-}
-
-.btn-sm {
-  padding: 4px 8px;
-  font-size: 11px;
-}
-
-.btn-primary {
-  background: #2196F3;
-  color: white;
-}
-
-.btn-primary:hover {
-  background: #1976D2;
-}
-
-.btn-success {
-  background: #4CAF50;
-  color: white;
-}
-
-.btn-success:hover {
-  background: #388E3C;
-}
-
-.btn-warning {
-  background: #FF9800;
-  color: white;
-}
-
-.btn-warning:hover {
-  background: #F57C00;
-}
-
-.btn-danger {
-  background: #F44336;
-  color: white;
-}
-
-.btn-danger:hover {
-  background: #D32F2F;
-}
-
-.admin-table-loading,
-.admin-table-empty {
-  padding: 40px;
-  text-align: center;
-  color: #666;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .admin-table th,
-  .admin-table td {
-    padding: 8px 12px;
-  }
-  
-  .action-buttons {
-    flex-direction: column;
-    gap: 4px;
-  }
-  
-  .btn-sm {
-    padding: 6px 12px;
-    font-size: 12px;
-  }
+@container (max-width: 40rem) {
+  .admin-table, .admin-table tbody, .admin-table tr, .admin-table .admin-cell { display: block; }
+  .admin-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .admin-table tbody tr { padding-block: 0.75rem; }
+  .admin-table tbody tr:hover { background: none; }
+  .admin-table .admin-cell { width: auto; padding: 0.2rem 0; }
+  .admin-table .admin-cell--name { font-size: var(--text-md); }
+  .admin-table td[data-label] { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: 0.75rem; text-align: left; white-space: normal; }
+  .admin-table td[data-label]::before { content: attr(data-label); color: var(--muted); }
+  .admin-row-actions { flex-wrap: wrap; justify-content: flex-start; margin-top: 0.5rem; }
+  .admin-act { min-height: 2.75rem; }
 }
